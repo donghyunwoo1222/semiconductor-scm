@@ -6,7 +6,7 @@
 
 ```
 python -I verify/spec_calc.py <입력폴더> <출력폴더>        # 종료 코드 0 정상 / 1 불변식 위반 / 2 입력 오류
-python -I verify/test_spec_calc.py                          # 시험 40개 (python -m unittest verify/test_spec_calc.py 도 됨)
+python -I verify/test_spec_calc.py                          # 시험 71개 (python -m unittest verify/test_spec_calc.py 도 됨)
 ```
 
 주의: `python -I -m unittest verify/test_spec_calc.py`는 `-I`가 현재 폴더를 import 경로에서 빼서 `No module named 'verify'`로 실패한다. 시험 파일을 직접 실행하면 된다.
@@ -21,9 +21,9 @@ python -I verify/test_spec_calc.py                          # 시험 40개 (pyth
 4. [해석] **자재 마스터가 없다**: "없는 PartID 참조"는 Inventory·Inbound·Returns·CycleCount에 한 번도 나오지 않은 자재로 정의했다(Demand·대응안은 검사 대상).
 5. [해석] **Q04 적용 상태**: Selected·Shipped·Received Transfer만 검사한다(Proposed는 안 본다). 출발 센터·자재가 같은 다른 활성 Transfer 수량을 "자기 제외 합"으로 뺀다. 출발 센터 행이 없으면 가능량 0.
 6. [해석] **Reschedule**: `CoversShortfall`=Y 고정, `MarginDays`는 빈 값, 지연일은 RevisedInstallDate − 이벤트 InstallDate.
-7. [해석] **Badge**: 여러 개면 ` / `로 잇는다(`미충족 N`, `비교 불가`, `지연` 또는 `여유 부족` 순). ETA가 공란이면 `비교 불가`와 TotalCost 빈 값.
+7. [해석] **Badge**: 여러 개면 `; `로 잇는다(계약서 7장. `미충족 N`의 N은 부족분 − 안 수량, `비교 불가`, `지연` 또는 `여유 부족` 순). ETA가 공란이면 `비교 불가`와 TotalCost 빈 값.
 8. [해석] **OptionCompare·Breakeven 범위**: 대응안 중 Rejected·Cancelled를 뺀 전부가 OptionCompare. Breakeven은 같은 (이벤트, 자재)에서 CoversShortfall=Y이고 총비용을 낼 수 있는 안끼리 모든 쌍. (OptionLow, OptionHigh)=(AddCost 낮은 쪽, 높은 쪽), 동률이면 OptionID 순. 교차가 있으면 Note 빈 값, PerDay는 소수 둘째 자리.
-9. [해석] **KPI 행**: KpiFillCurrent는 ALL과 수요 줄이 있는 자재마다 `PART:<id>`. KpiInventoryAccuracy는 ALL과 주창고 최신 실사가 있는 자재마다 `PART:<id>`(1.0000 또는 0.0000). 정확도는 주창고 기준, Q02는 8장 문구대로 모든 센터의 최신 실사 기준. 분모 0이면 Value 빈 값.
+9. [해석] **KPI 행**: KpiFillCurrent는 ALL과 수요 줄이 있는 자재마다 자재 ID 그대로(계약서 7장). KpiInventoryAccuracy는 ALL과 주창고 최신 실사가 있는 자재마다 자재 ID 그대로(1.0000 또는 0.0000). 정확도는 주창고 기준, Q02는 8장 문구대로 모든 센터의 최신 실사 기준. 분모 0이면 Value 빈 값.
 10. [해석] **Q08 격리 범위**: 오류 행은 통째로 계산에서 뺀다. 예: Open 로트인데 ReceivedQty가 있고 ReceivedDate가 공란이면 로트 전체가 빠진다. "허용되지 않는 상태 전이"는 현재 상태만 보는 입력으로는 알 수 없어 구현하지 않았다(Reschedule의 Shipped·Received만 오류).
 11. [해석] **DataIncomplete**: Q08 행이 가리키는 자재 또는 이벤트가 같은 줄은 Y. Q04로 무시된 대응안은 DataIncomplete를 바꾸지 않는다(계약서 6.4, #8 이후 수정). 격리된 Demand 줄 자체는 LineStatus에 나오지 않는다. "정상으로 확정하지 않는다"는 줄 상태를 바꾸지 않고 플래그로만 보였다.
 12. [해석] **줄이 없는 이벤트**: EventStatus의 상태도 빈 값(정상이 아니다). 비필수 줄만 있으면 Readiness는 빈 값, 상태는 줄 상태의 최악.
