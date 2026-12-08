@@ -1,0 +1,4 @@
+OptionID,EventID,PartID,OptionType,SourceCenterID,Qty,ETA,EtaStatus,ShipDate,TransportMode,Incoterm,TransitDays,CustomsDays,AddCost,RevisedNeedDate,RevisedInstallDate,ReceivedDate,Owner,ConfirmBy,Status
+OPT-01,EV-01,PART-010,Transfer,CEN-S,6,2026-12-10,확정,2026-12-09,Ground,,1,0,14,,,,,,Proposed
+OPT-02,EV-01,PART-010,Expedite,,8,2026-12-11,확정,2026-12-08,Air,DAP,2,1,83,,,,,,Proposed
+OPT-03,EV-01,PART-010,Reschedule,,0,,,,,,,,35,2026-12-16,2026-12-17,,,,Proposed

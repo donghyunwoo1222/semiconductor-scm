@@ -1,0 +1,5 @@
+EventID,EventName,InstallDate,Status,Priority
+EV-A,,2026-12-10,Confirmed,1
+EV-B,,2026-12-12,Confirmed,1
+EV-C,,2026-12-14,Confirmed,2
+EV-D,,2026-12-15,Planned,3
