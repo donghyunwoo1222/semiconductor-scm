@@ -34,15 +34,18 @@
 - **골든 S0~S6, S7a, S7b, S8 10개 상태: `DQ_Issues`가 검증기와 행 단위로 일치(차이 0).** S0·S1·S2·S4·S5·S7a·S7b = Q02(CC-2) 1건, S3 = Q02·Q09(RET-001)·I01(OPT-T), S6 = Q01(OPT-T)·Q02, S8 = Q02·Q04(OPT-T)(OPT-T는 배정 제외). 재고 정확도 2/3에 해당하는 Q02는 CC-2 1건.
 - 오류 입력 사례 4개(`work/s10/cases/A~D`, 골든 S0 패치). 규칙별 개별 시험:
   - A(경계): 허용 오차 1에서 차이 1 없음·차이 2 Q02(CC-5, 같은 자재·센터의 오래된 실사 무시), Q09 DueDate=AsOfDate 없음/−1일 Q09, Q10 ETA=AsOfDate 없음/−1일 Q10, Q01 파생 가능 없음/통관일 null Q01. 검증기와 일치(IB-004의 파생 ETA 12-04도 Q10이 되는데 검증기도 같다).
-  - B: Q04 이관 수량 = 가능량 없음 / +1 Q04, 다른 Selected Transfer 합산(5−3=2 < 3이라 두 건 모두 Q04), Q06(Transfer+Expedite 활성 2건). 검증기와의 차이는 아래 1·2뿐.
-  - C: Q05(초과 충족·Reschedule 동시), Q06, Q07(미래 입고 OPT-E, 스냅샷 이전 반납 RET-002), Q08(Received인데 ReceivedDate 공란 IB-005, Reschedule이 Shipped인 OPT-Q). 차이는 아래 1뿐. `LineIncomplete`: PART-001 줄 D-01·D-02 Y(격리 IB-005, 같은 자재), D-04 Y(전이 위반 OPT-Q). 이때 `LineStatus.DataIncomplete`는 D-04가 N이라 새 표가 더 맞다.
-  - D: PK 중복(IB-001 두 줄 → Q08 한 건), Qty 0 반납(RET-003), 형식 오류 재고(Inventory abc). 차이는 아래 3과 4.
+  - B: Q04 이관 수량 = 가능량 없음 / +1 Q04, 다른 Selected Transfer 합산(5−3=2 < 3이라 두 건 모두 Q04), Q06(Transfer+Expedite 활성 2건). 결정 반영 뒤 재실행에서 검증기와 일치.
+  - C: Q05(초과 충족·Reschedule 동시), Q06, Q07(미래 입고 OPT-E, 스냅샷 이전 반납 RET-002), Q08(Received인데 ReceivedDate 공란 IB-005, Reschedule이 Shipped인 OPT-Q). 결정 반영 뒤 재실행에서 검증기와 일치. `LineIncomplete`: PART-001 줄 D-01·D-02 Y(격리 IB-005, 같은 자재), D-04 Y(전이 위반 OPT-Q). 이때 `LineStatus.DataIncomplete`는 D-04가 N이라 새 표가 더 맞다.
+  - D: PK 중복(IB-001 두 줄 → Q08 한 건), Qty 0 반납(RET-003), 형식 오류 재고(Inventory abc). 결정 반영 뒤 차이는 `Q08 D-04` 1건뿐(아래 남은 차이).
 - (RuleID, RowKey) 유일성: `DQ_Issues`가 그 키로 `Table.Group`하므로 구조상 유일(위 모든 출력에서 중복 없음).
 - 하드코딩 검색: 새 파일 4개에서 날짜(`yyyy-mm-dd`)·ID(`PART-`, `EV-`, `OPT-` 등) 리터럴 `grep` 결과 0건.
 - 검증기 시험 `python -I verify/test_spec_calc.py` 40개 통과. Excel 프로세스는 실행 뒤 0개.
 
 ## 쿼리와 검증기의 차이
 세 가지 차이(Q06 RowKey, Q04 범위, Q08 구분자)는 오케스트레이터 결정으로 쿼리를 검증기 쪽에 맞췄다(계약서 7장 키 형식 명시는 오케스트레이터). 남은 차이: 사례 D의 `Q08 D-04`(Demand, REF_MISSING)는 #6 `prep_Demand` 참조 검사가 낸 것이다(Inventory 줄이 격리돼 PART-003이 사라짐). 검증기는 자재를 모든 입력 표에서 찾아 내지 않는다. #6 해석 차이이고 이번 범위 밖이다.
+
+## 결정 반영 뒤 재실행
+출력 폴더를 비우고 골든 10개 상태와 사례 A~D를 다시 실행: 주입·검증기 종료 코드 모두 0, 재시도 0회. 골든 10개·A·B·C는 차이 0, D는 `Q08 D-04` 1건만 차이(#6 해석, 위). Excel 프로세스 0개.
 
 ## 배운 점
 - 이미 있는 중간 표(`OptionActive`의 이관 가능량, `AvailableNowDetail`의 가산 사유)를 재사용하면 DQ와 배정이 같은 판정을 쓰게 되어 어긋날 일이 없다.
