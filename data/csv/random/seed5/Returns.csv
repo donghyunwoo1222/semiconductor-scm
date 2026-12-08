@@ -1,0 +1,4 @@
+ReturnID,PartID,CenterID,Qty,DueDate,InspectionStatus,PassedDate
+RET-001,PART-008,CEN-P,1,2026-12-10,Passed,2026-12-06
+RET-002,PART-001,CEN-P,4,2026-12-06,Passed,2026-12-06
+RET-003,PART-006,CEN-P,5,2026-12-10,Pending,

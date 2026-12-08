@@ -1,0 +1,10 @@
+Key,Value,Note
+AsOfDate,2026-12-07,
+PrimaryCenter,CEN-P,
+PriorityOrder,Asc,
+BufferDays,0,
+DelayCostPerDay,20,
+CostUnit,만원,
+ToleranceQty,0,
+InboundPolicy,Sequential,
+DefaultSnapshotDate,1900-01-01,
