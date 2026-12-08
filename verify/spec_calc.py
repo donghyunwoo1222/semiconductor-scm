@@ -1,8 +1,8 @@
 """독립 검증기: 설계 계약서(docs/P0_설계계약서.md)만 보고 만든 명세 계산기. 표준 라이브러리만 쓴다.
 
 실행: python -I verify/spec_calc.py <입력폴더> <출력폴더>
-종료 코드: 0 정상, 1 불변식 위반, 2 입력 오류(파일/필수 열/Settings 없음).
-조항 번호(5.x, 6.x, 8장)는 계약서의 것이다. 계약서가 모호해 고른 해석은 docs/spec_ambiguities.md.
+종료 코드: 0 정상, 1 불변식 위반, 2 입력 오류(파일/필수 열/Settings 오류, 인자 오류, 예상 밖 예외). 2이면 이전 출력 파일을 지운다.
+조항 번호(5.x, 6.x, 8장)는 계약서의 것이다. 계약서가 모호해 고른 해석은 verify/README_spec_calc.md.
 """
 import csv
 import datetime as dt
@@ -207,13 +207,19 @@ def parse_settings(rows):
             raise InputError(f"Settings 키 없음/공란: {k}")
         return kv[k.upper()]
 
+    def num(k, rx, conv):  # int()/Decimal()은 "1_0"·"NaN"을 받으므로 정규식으로 먼저 거른다. 음수 불가
+        v = need(k)
+        if not rx.match(v) or conv(v) < 0:
+            raise InputError(f"Settings {k}는 0 이상의 숫자 표기여야 함: {v}")
+        return conv(v)
+
     try:
         S = dict(AsOfDate=parse_date(need("AsOfDate")), PrimaryCenter=need("PrimaryCenter").upper(),
-                 PriorityOrder=need("PriorityOrder").capitalize(), BufferDays=int(need("BufferDays")),
-                 DelayCostPerDay=Decimal(need("DelayCostPerDay")), CostUnit=need("CostUnit"),
-                 ToleranceQty=int(need("ToleranceQty")), InboundPolicy=need("InboundPolicy"),
+                 PriorityOrder=need("PriorityOrder").capitalize(), BufferDays=num("BufferDays", _INT, int),
+                 DelayCostPerDay=num("DelayCostPerDay", _DEC, Decimal), CostUnit=need("CostUnit"),
+                 ToleranceQty=num("ToleranceQty", _INT, int), InboundPolicy=need("InboundPolicy"),
                  DefaultSnapshotDate=parse_date(need("DefaultSnapshotDate")))
-    except (ValueError, ArithmeticError) as e:
+    except ValueError as e:  # 존재하지 않는 날짜(2026-02-30) 포함
         raise InputError(f"Settings 값 형식 오류: {e}")
     if S["PriorityOrder"] not in ("Asc", "Desc"):
         raise InputError("PriorityOrder는 Asc/Desc")
@@ -226,7 +232,7 @@ def parse_settings(rows):
 class DQ:
     def __init__(self):
         self.d = {}
-        self.refs = []  # (종류, EventID|None, PartID|None): Q08은 자재 또는 이벤트가 같은 줄, Q04는 같은 (이벤트, 자재) 줄을 DataIncomplete로
+        self.refs = []  # (EventID|None, PartID|None): Q08 격리 행마다 하나. 자재 또는 이벤트가 같은 줄이 DataIncomplete=Y
 
     def add(self, rule, table, key, detail):
         k = (rule, key)
@@ -355,7 +361,7 @@ def finalize(recs, dq):
     for d in recs:
         if d["_err"]:
             dq.add("Q08", d["_table"], d["_key"], ", ".join(d["_err"]))
-            dq.refs.append(("any", d.get("EventID"), d.get("PartID")))
+            dq.refs.append((d.get("EventID"), d.get("PartID")))
         else:
             ok.append(d)
     return ok
@@ -538,11 +544,11 @@ def compute(c, S, dq):
         st2[l["DemandID"]] = 0
         if not o:
             continue
-        if o["Qty"] > short:
-            dq.add("Q05", "ResponseOptions", o["OptionID"], f"대응안 수량 {o['Qty']} > 부족분 {short}")
         take = min(o["Qty"], short)
         st2[l["DemandID"]] = take
-        if take > 0:
+        if take > 0:  # 8장 Q05: 2단계에 실제 투입된 안만 대상
+            if o["Qty"] > short:
+                dq.add("Q05", "ResponseOptions", o["OptionID"], f"대응안 수량 {o['Qty']} > 부족분 {short}")
             put(l, 2, "Option", o["OptionID"], take, o["ETA"])
     for l in lines:  # 3단계
         short = l["Qty"] - cur[l["DemandID"]] - st2[l["DemandID"]]
@@ -562,12 +568,7 @@ def compute(c, S, dq):
     ref_set = set(dq.refs)
 
     def incomplete(l):
-        for kind, e, p in ref_set:
-            if kind == "pair" and (e, p) == (l["EventID"], l["PartID"]):
-                return True
-            if kind == "any" and ((e and e == l["EventID"]) or (p and p == l["PartID"])):
-                return True
-        return False
+        return any((e and e == l["EventID"]) or (p and p == l["PartID"]) for e, p in ref_set)
 
     line_rows, ls = [], {}
     for l in lines:
@@ -692,7 +693,7 @@ def compute(c, S, dq):
 
     fill_kpi("ALL", lines)
     for p in sorted({l["PartID"] for l in lines}):
-        fill_kpi(f"PART:{p}", [l for l in lines if l["PartID"] == p])
+        fill_kpi(p, [l for l in lines if l["PartID"] == p])
     cc_latest = {}
     for r in c["cycle"]:
         k = (r["PartID"], r["CenterID"])
@@ -703,7 +704,7 @@ def compute(c, S, dq):
     kpi.append(dict(Metric="KpiInventoryAccuracy", Scope="ALL",
                     Value=f_ratio(sum(abs(r["Book"] - r["Count"]) <= tol for r in pc), len(pc))))
     for r in pc:
-        kpi.append(dict(Metric="KpiInventoryAccuracy", Scope=f"PART:{r['PartID']}",
+        kpi.append(dict(Metric="KpiInventoryAccuracy", Scope=r["PartID"],
                         Value="1.0000" if abs(r["Book"] - r["Count"]) <= tol else "0.0000"))
     for k, r in cc_latest.items():  # Q02: 자재·센터별 최신 실사
         if abs(r["Book"] - r["Count"]) > tol:
@@ -813,8 +814,14 @@ def main(argv):
         S = parse_settings(tables["Settings"])
         dq = DQ()
         res = compute(clean(tables, dq), S, dq)
-    except InputError as e:
-        print(f"입력 오류: {e}", file=sys.stderr)
+    except Exception as e:  # InputError 외 예상 밖 예외(깨진 인코딩 등)도 입력 오류로 본다
+        print(f"입력 오류: {e}" if isinstance(e, InputError) else f"입력 오류(예상 밖 {type(e).__name__}): {e}",
+              file=sys.stderr)
+        for name in OUT_COLS:  # 계약서에 규정 없음: 이전 실행 결과가 새 결과처럼 남지 않게 지운다
+            try:
+                os.remove(os.path.join(argv[1], name + ".csv"))
+            except OSError:
+                pass
         return 2
     write_outputs(res, argv[1])
     viol = check_invariants(res)

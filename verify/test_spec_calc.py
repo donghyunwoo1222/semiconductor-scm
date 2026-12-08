@@ -1,6 +1,7 @@
 """spec_calc 시험. 입력은 계약서 9.1을 이 파일에서 직접 만든다(#4 산출물에 의존하지 않음).
-실행: python -I -m unittest verify/test_spec_calc.py
-기대값은 계약서 9.2에서 옮긴 것이다. 구현 결과를 보고 맞춘 값이 아니다(어긋나면 불일치 목록으로 보고)."""
+실행: python -I verify/test_spec_calc.py   (-m unittest는 -I가 현재 폴더를 import 경로에서 빼서 안 된다)
+기대값은 계약서(9.2 표, 5~8장 문구)에서 옮기거나 유도한 것이다. 구현 결과를 보고 맞춘 값이 아니다.
+계약서에 없는 값은 해당 시험 주석에 "손 유도"라고 밝힌다."""
 import csv
 import hashlib
 import os
@@ -187,34 +188,54 @@ def dq(out):
     return {(r["RuleID"], r["RowKey"]) for r in out["DQ_Issues"]}
 
 
-# 계약서 9.2: (B 현재, B 전망, B 줄 상태, 잔여 IB-001, DQ 집합)
+def RES(p1="15", p2="4", ib="0", opts=()):
+    """9.2에서 유도한 ResidualSupply 전체 행: (SupplyType, SupplyID) -> (PartID, Total, Allocated, Residual).
+    PART-001·002는 수요 줄이 전부 소진(Total = Allocated), PART-003은 D-04의 5만 쓰므로 잔여 15.
+    IB-001은 5개 중 ib만큼 B에 배정. opts는 2단계에 투입된 활성 안(5개 전량 배정)."""
+    r = {("Stock", "PART-001"): ("PART-001", p1, p1, "0"), ("Stock", "PART-002"): ("PART-002", p2, p2, "0"),
+         ("Stock", "PART-003"): ("PART-003", "20", "5", "15"),
+         ("Inbound", "IB-001"): ("PART-001", "5", ib, str(5 - int(ib)))}
+    r.update({("Option", o): ("PART-001", "5", "5", "0") for o in opts})
+    return r
+
+
+C_RISK, C_OK = ("0.6667", "0.6667", "위험"), ("1.0000", "1.0000", "정상")
+Q02 = ("Q02", "CC-2")
+# 계약서 9.2: 상태별 B 줄(현재, 전망, 상태), C 줄, DQ, ResidualSupply. A·D는 모든 상태에서 100%/100% 정상.
 GOLD = {
-    "S0": ("0.5000", "0.5000", "위험", "0", {("Q02", "CC-2")}),
-    "S1": ("0.5000", "1.0000", "정상", "5", {("Q02", "CC-2")}),
-    "S2": ("0.5000", "0.5000", "위험", "5", {("Q02", "CC-2")}),
-    "S3": ("1.0000", "1.0000", "정상", "5", {("Q02", "CC-2"), ("I01", "OPT-T")}),
-    "S4": ("0.5000", "1.0000", "정상", "0", {("Q02", "CC-2")}),
-    "S5": ("0.5000", "1.0000", "정상", "5", {("Q02", "CC-2")}),
-    "S6": ("0.5000", "0.5000", "확인 필요", "5", {("Q01", "OPT-T"), ("Q02", "CC-2")}),
-    "S7a": ("0.5000", "0.5000", "위험", "0", {("Q02", "CC-2")}),
-    "S7b": ("0.5000", "0.5000", "위험", "0", {("Q02", "CC-2")}),
-    "S8": ("0.5000", "0.5000", "위험", "0", {("Q02", "CC-2"), ("Q04", "OPT-T")}),
+    "S0": dict(b=("0.5000", "0.5000", "위험"), c=C_RISK, dq={Q02}, res=RES(ib="5")),
+    "S1": dict(b=("0.5000", "1.0000", "정상"), c=C_RISK, dq={Q02}, res=RES(opts=["OPT-T"])),
+    "S2": dict(b=("0.5000", "0.5000", "위험"), c=C_RISK, dq={Q02}, res=RES(opts=["OPT-T"])),
+    "S3": dict(b=("1.0000", "1.0000", "정상"), c=C_RISK, dq={Q02, ("I01", "OPT-T"), ("Q09", "RET-001")},
+               res=RES(p1="20")),
+    "S4": dict(b=("0.5000", "1.0000", "정상"), c=C_RISK, dq={Q02}, res=RES(ib="5")),
+    "S5": dict(b=("0.5000", "1.0000", "정상"), c=C_RISK, dq={Q02}, res=RES(opts=["OPT-E"])),
+    "S6": dict(b=("0.5000", "0.5000", "확인 필요"), c=C_RISK, dq={Q02, ("Q01", "OPT-T")}, res=RES(opts=["OPT-T"])),
+    "S7a": dict(b=("0.5000", "0.5000", "위험"), c=C_RISK, dq={Q02}, res=RES(ib="5")),
+    "S7b": dict(b=("0.5000", "0.5000", "위험"), c=C_OK, dq={Q02}, res=RES(p2="6", ib="5")),
+    "S8": dict(b=("0.5000", "0.5000", "위험"), c=C_RISK, dq={Q02, ("Q04", "OPT-T")}, res=RES(ib="5")),
 }
-# 규칙에서 나오지만 9.2에 적히지 않은 DQ (불일치 목록 참조)
-EXTRA_DQ = {"S3": {("Q09", "RET-001")}}  # S3: AsOf 12-12 > RET-001 DueDate 12-10, 검사 대기
 
 
 class Golden(Base):
-    def test_b_line_and_dq_all_states(self):
-        for name, (cur, ont, st, resid, dqs) in GOLD.items():
+    def test_all_states_full_tables(self):
+        ok = ("1.0000", "1.0000", "정상")
+        for name, g in GOLD.items():
             with self.subTest(state=name):
                 out = self.state(name)
                 self.assertEqual(self.code, 0)
-                b = row(out, "LineStatus", DemandID="D-02")
-                self.assertEqual((b["FillCurrent"], b["FillOnTime"], b["LineStatus"]), (cur, ont, st))
-                self.assertEqual(row(out, "ResidualSupply", SupplyType="Inbound", SupplyID="IB-001")["ResidualQty"],
-                                 resid)
-                self.assertEqual(dq(out), dqs | EXTRA_DQ.get(name, set()))
+                self.assertEqual(  # 줄 A=D-01, B=D-02, C=D-03, D=D-04 (9.2 머리 표). DataIncomplete는 골든에 Q08이 없어 전부 N
+                    {r["DemandID"]: (r["FillCurrent"], r["FillOnTime"], r["LineStatus"], r["DataIncomplete"])
+                     for r in out["LineStatus"]},
+                    {"D-01": ok + ("N",), "D-02": g["b"] + ("N",), "D-03": g["c"] + ("N",), "D-04": ok + ("N",)})
+                self.assertEqual(  # EV-B는 필수 줄이 D-02 하나뿐이라 줄 값과 같다
+                    {r["EventID"]: (r["ReadinessCurrent"], r["ReadinessOnTime"], r["EventStatus"])
+                     for r in out["EventStatus"]},
+                    {"EV-A": ok, "EV-B": g["b"], "EV-C": g["c"], "EV-D": ok})
+                self.assertEqual({(r["SupplyType"], r["SupplyID"]): (r["PartID"], r["TotalQty"], r["AllocatedQty"],
+                                                                     r["ResidualQty"])
+                                  for r in out["ResidualSupply"]}, g["res"])
+                self.assertEqual(dq(out), g["dq"])
 
     def test_s0_details(self):
         out = self.state("S0")
@@ -242,8 +263,12 @@ class Golden(Base):
             {"EV-A": ("1.0000", "1.0000", "정상"), "EV-B": ("0.5000", "0.5000", "위험"),
              "EV-C": ("0.6667", "0.6667", "위험"), "EV-D": ("1.0000", "1.0000", "정상")})
         kpi = {(r["Metric"], r["Scope"]): r["Value"] for r in out["Kpi"]}
+        # 계약서 7장: Scope는 자재 ID 그대로(PART-001)와 ALL
+        self.assertEqual({s for m, s in kpi if m == "KpiFillCurrent"}, {"ALL", "PART-001", "PART-002", "PART-003"})
+        # ALL = 24/31 = 0.7742는 계약서에 없고 3장 정의(ΣCurrentQty ÷ ΣQty)에서 손으로 유도한 값이다
+        # (24 = 10+5+4+5, 31 = 10+10+6+5). PART-001 15/20 = 0.7500은 9.2 S0에 있다.
         self.assertEqual(kpi[("KpiFillCurrent", "ALL")], "0.7742")
-        self.assertEqual(kpi[("KpiFillCurrent", "PART:PART-001")], "0.7500")
+        self.assertEqual(kpi[("KpiFillCurrent", "PART-001")], "0.7500")
         self.assertEqual(kpi[("KpiInventoryAccuracy", "ALL")], "0.6667")
 
     def test_s2_breakeven_and_margin(self):
@@ -539,6 +564,281 @@ class Edge(Base):
         self.assertIn(("Q08", "D-01"), dq(out))
 
 
+def inv(t, p, c, on, res="0", snap="2026-12-07"):
+    t["Inventory"].append(R("Inventory", PartID=p, CenterID=c, OnHandQty=on, ReserveQty=res, SnapshotDate=snap))
+
+
+def ibound(t, i, p="PART-001", c="CEN-P", **kw):
+    t["Inbound"].append(R("Inbound", InboundID=i, PartID=p, CenterID=c, **kw))
+
+
+def new_opt(t, oid, typ, **kw):
+    d = dict(EventID="EV-B", PartID="PART-001", Status="Proposed", AddCost="10")
+    d.update(kw)
+    t["ResponseOptions"].append(R("ResponseOptions", OptionID=oid, OptionType=typ, **d))
+
+
+def total(out, part="PART-001"):
+    return row(out, "ResidualSupply", SupplyType="Stock", SupplyID=part)["TotalQty"]
+
+
+def rules(out, rule):
+    return {r["RowKey"] for r in out["DQ_Issues"] if r["RuleID"] == rule}
+
+
+class Rules(Base):
+    """변이 시험에서 살아남은 규칙의 경계. 각 시험은 해당 규칙만 깨는 최소 입력을 쓴다."""
+
+    # ---- 6.2 가용 재고
+    def test_receipt_window_snapshot_to_asof(self):  # SnapshotDate < 입고일 <= AsOfDate
+        for date, want, q07 in [("2026-12-07", "15", True), ("2026-12-06", "15", True),
+                                ("2026-12-08", "19", False), ("2026-12-09", "15", True)]:
+            with self.subTest(received=date):
+                t = golden()
+                setting(t, "AsOfDate", "2026-12-08")  # 스냅샷은 12-07
+                ibound(t, "IB-R", OpenQty="0", ReceivedQty="4", Status="Received", ReceivedDate=date)
+                out = self.run_tables(t)
+                self.assertEqual(total(out), want)
+                self.assertEqual(("Q07", "IB-R") in dq(out), q07)
+
+    def test_primary_reserve_not_subtracted(self):
+        t = golden()
+        find(t, "Inventory", PartID="PART-001", CenterID="CEN-P")["ReserveQty"] = "3"  # OnHand 15
+        out = self.run_tables(t)
+        self.assertEqual(total(out), "15")
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["CurrentQty"], "5")
+
+    def test_non_primary_receipts_and_failed_returns_not_added(self):
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        ibound(t, "IB-X", c="CEN-S", OpenQty="0", ReceivedQty="4", Status="Received", ReceivedDate="2026-12-08")
+        for rid, c, st in [("RET-F", "CEN-P", "Failed"), ("RET-S", "CEN-S", "Passed")]:
+            t["Returns"].append(R("Returns", ReturnID=rid, PartID="PART-002", CenterID=c, Qty="2",
+                                  InspectionStatus=st, PassedDate="2026-12-08"))
+        out = self.run_tables(t)
+        self.assertEqual((total(out), total(out, "PART-002")), ("15", "4"))
+
+    def test_non_primary_open_lot_excluded_from_allocation(self):
+        t = golden()
+        ibound(t, "IB-S", c="CEN-S", OpenQty="5", ETA="2026-12-08", Status="Open")  # IB-001보다 이른 ETA
+        out = self.run_tables(t)
+        self.assertEqual(row(out, "Allocation", DemandID="D-02", Stage="3")["SupplyID"], "IB-001")
+        self.assertFalse([r for r in out["ResidualSupply"] if r["SupplyID"] == "IB-S"])
+
+    def test_newest_snapshot_wins_and_sets_window(self):
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        inv(t, "PART-001", "CEN-P", "9", snap="2026-12-05")
+        inv(t, "PART-001", "CEN-P", "11", snap="2026-12-08")
+        ibound(t, "IB-R", OpenQty="0", ReceivedQty="4", Status="Received", ReceivedDate="2026-12-08")
+        out = self.run_tables(t)
+        self.assertEqual(total(out), "11")  # 최신 스냅샷 11, 그 당일 입고는 더하지 않음
+        self.assertIn(("Q07", "IB-R"), dq(out))
+
+    # ---- 8장 Q10·Q09, I01 경계
+    def test_q10_eta_boundary(self):
+        for eta, want in [("2026-12-07", False), ("2026-12-06", True)]:  # AsOfDate 12-07
+            with self.subTest(eta=eta):
+                t = golden()
+                find(t, "Inbound", InboundID="IB-001")["ETA"] = eta
+                self.assertEqual(("Q10", "IB-001") in dq(self.run_tables(t)), want)
+                t = golden()
+                opt(t, "OPT-T", Status="Selected", ETA=eta)
+                self.assertEqual(("Q10", "OPT-T") in dq(self.run_tables(t, "o")), want)
+        t = golden()
+        opt(t, "OPT-T", ETA="2026-12-06")  # Proposed는 대상 아님
+        self.assertNotIn(("Q10", "OPT-T"), dq(self.run_tables(t)))
+
+    def test_q09_due_date_boundary(self):
+        for due, want in [("2026-12-07", False), ("2026-12-06", True)]:
+            with self.subTest(due=due):
+                t = golden()
+                find(t, "Returns", ReturnID="RET-001")["DueDate"] = due
+                self.assertEqual(("Q09", "RET-001") in dq(self.run_tables(t)), want)
+
+    def test_i01_received_date_boundary(self):  # 유효 필요일(D-02) 12-11
+        for day, want in [("2026-12-11", False), ("2026-12-12", True)]:
+            with self.subTest(received=day):
+                t = golden()
+                setting(t, "AsOfDate", day)
+                opt(t, "OPT-T", Status="Received", ETA=day, ReceivedDate=day)
+                self.assertEqual(("I01", "OPT-T") in dq(self.run_tables(t)), want)
+
+    def test_proposed_option_missing_eta_q01(self):
+        t = golden()
+        opt(t, "OPT-T", ETA="", ShipDate="")  # Proposed, 파생 불가
+        d = dq(self.run_tables(t))
+        self.assertIn(("Q01", "OPT-T"), d)
+        self.assertNotIn(("Q01", "OPT-R"), d)  # Reschedule 제외
+
+    # ---- 8장 Q04
+    def test_q04_selected_transfers_sum_exceeds_available(self):
+        for t2_status, want in [("Selected", {"OPT-T", "OPT-T2"}), ("Proposed", set())]:
+            with self.subTest(second=t2_status):
+                t = golden()  # CEN-S 가능량 7-2 = 5. 3+3=6이 합계 초과, 각각은 5 이하
+                opt(t, "OPT-T", Status="Selected", Qty="3")
+                new_opt(t, "OPT-T2", "Transfer", EventID="EV-A", SourceCenterID="CEN-S", Qty="3",
+                        ETA="2026-12-10", Status=t2_status)
+                self.assertEqual(rules(self.run_tables(t), "Q04"), want)
+
+    def test_q04_other_source_or_part_not_counted(self):
+        t = golden()
+        inv(t, "PART-001", "CEN-X", "10")
+        inv(t, "PART-002", "CEN-S", "10")
+        opt(t, "OPT-T", Status="Selected")  # 5 = 가능량 5
+        new_opt(t, "OPT-X", "Transfer", EventID="EV-A", SourceCenterID="CEN-X", Qty="3", ETA="2026-12-10",
+                Status="Selected")
+        new_opt(t, "OPT-P", "Transfer", EventID="EV-C", PartID="PART-002", SourceCenterID="CEN-S", Qty="3",
+                ETA="2026-12-10", Status="Selected")
+        self.assertEqual(rules(self.run_tables(t), "Q04"), set())
+
+    def test_q04_received_transfer_counts_in_sum(self):
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        opt(t, "OPT-T", Status="Received", Qty="3", ETA="2026-12-08", ReceivedDate="2026-12-08")
+        new_opt(t, "OPT-T2", "Transfer", EventID="EV-A", SourceCenterID="CEN-S", Qty="3", ETA="2026-12-10",
+                Status="Selected")  # 5 - 3(Received) = 2 < 3
+        self.assertIn("OPT-T2", rules(self.run_tables(t), "Q04"))
+
+    # ---- 6.1 Reschedule
+    def test_reschedule_leaves_other_part_line_of_same_event(self):
+        t = golden()
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-B", PartID="PART-003", Qty="2",
+                             NeedDate="2026-12-11", IsRequired="Y"))
+        s4(t)
+        out = self.run_tables(t)
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["EffectiveNeedDate"], "2026-12-14")
+        self.assertEqual(row(out, "LineStatus", DemandID="D-05")["EffectiveNeedDate"], "2026-12-11")
+
+    # ---- 6.5 비교
+    def test_reschedule_delay_not_negative(self):
+        t = golden()
+        opt(t, "OPT-R", RevisedInstallDate="2026-12-10")  # EV-B 설치일 12-12보다 이르다
+        oc = row(self.run_tables(t), "OptionCompare", OptionID="OPT-R")
+        self.assertEqual((oc["DelayDays"], oc["TotalCost"]), ("0", "80.00"))
+
+    def test_buffer_days_two(self):  # 유효 필요일 12-11
+        for eta, margin, badge in [("2026-12-09", "2", "여유 부족"), ("2026-12-08", "3", "")]:
+            with self.subTest(margin=margin):
+                t = golden()
+                setting(t, "BufferDays", "2")
+                opt(t, "OPT-T", ETA=eta)
+                oc = row(self.run_tables(t), "OptionCompare", OptionID="OPT-T")
+                self.assertEqual((oc["MarginDays"], oc["Badge"]), (margin, badge))
+
+    def test_partial_transfer_badge_and_covers(self):
+        t = golden()
+        opt(t, "OPT-T", Qty="3")  # 부족분 5
+        oc = row(self.run_tables(t), "OptionCompare", OptionID="OPT-T")
+        self.assertEqual((oc["CoversShortfall"], oc["Badge"]), ("N", "미충족 2"))
+        oc = row(self.run_tables(golden(), "g"), "OptionCompare", OptionID="OPT-T")  # 수량 5 = 부족분 5
+        self.assertEqual((oc["CoversShortfall"], oc["Badge"]), ("Y", ""))
+
+    def _pair(self, out, a, b):
+        rs = [r for r in out["Breakeven"] if {r["OptionLow"], r["OptionHigh"]} == {a, b}]
+        self.assertEqual(len(rs), 1)
+        return rs[0]
+
+    def test_breakeven_same_add_cost_different_delay_no_crossing(self):
+        t = golden()
+        opt(t, "OPT-T", AddCost="120")  # 지연 0, 총 120
+        opt(t, "OPT-E", ETA="2026-12-12")  # 지연 1, 총 140
+        be = self._pair(self.run_tables(t), "OPT-T", "OPT-E")
+        self.assertEqual((be["PerDay"], be["Note"]), ("", "교차 없음, 우세안 = OPT-T"))
+
+    def test_breakeven_total_tie_prefers_fewer_delay_days(self):
+        t = golden()
+        setting(t, "DelayCostPerDay", "0")  # AddCost 같고 지연일 달라도 총비용 동률
+        opt(t, "OPT-T", AddCost="120")
+        opt(t, "OPT-E", ETA="2026-12-12")
+        be = self._pair(self.run_tables(t), "OPT-T", "OPT-E")  # OptionID 순이면 OPT-E가 이긴다
+        self.assertEqual((be["PerDay"], be["Note"]), ("", "교차 없음, 우세안 = OPT-T"))
+
+    def test_q05_reschedule_with_active_transfer_both_rows(self):
+        t = golden()
+        opt(t, "OPT-T", Status="Selected")
+        opt(t, "OPT-R", Status="Selected")
+        self.assertEqual(rules(self.run_tables(t), "Q05"), {"OPT-T", "OPT-R"})  # 수량 5 = 부족분 5라 초과 아님
+
+    def test_q05_needs_actual_stage2_input(self):
+        t = golden()  # B 부족분 0(재고 충분), Selected 이관 5개는 2단계에 투입되지 않는다
+        find(t, "Inventory", PartID="PART-001", CenterID="CEN-P")["OnHandQty"] = "20"
+        opt(t, "OPT-T", Status="Selected")
+        out = self.run_tables(t)
+        self.assertFalse([r for r in out["Allocation"] if r["Stage"] == "2"])
+        self.assertEqual(rules(out, "Q05"), set())
+
+    # ---- Q02, 실사
+    def test_tolerance_one(self):
+        t = golden()
+        setting(t, "ToleranceQty", "1")
+        find(t, "CycleCount", CountID="CC-3")["CountQty"] = "18"  # 차이 2, CC-2는 차이 1
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q02"), {"CC-3"})
+        self.assertEqual(row(out, "Kpi", Metric="KpiInventoryAccuracy", Scope="ALL")["Value"], "0.6667")
+
+    def test_cycle_count_latest_only(self):
+        t = golden()  # CC-2(12-06)는 불일치. 12-05에 일치 기록이 있어도 최신이 아니다
+        t["CycleCount"].append(R("CycleCount", CountID="CC-2A", PartID="PART-002", CenterID="CEN-P",
+                                 CountDate="2026-12-05", BookQty="4", CountQty="4"))
+        self.assertEqual(rules(self.run_tables(t), "Q02"), {"CC-2"})
+        t["CycleCount"].append(R("CycleCount", CountID="CC-2B", PartID="PART-002", CenterID="CEN-P",
+                                 CountDate="2026-12-08", BookQty="4", CountQty="4"))  # 더 최신 일치
+        self.assertEqual(rules(self.run_tables(t, "b"), "Q02"), set())
+
+    # ---- 5장 Q08 단독 원인, DataIncomplete
+    def test_pk_duplicate_alone_is_q08(self):
+        t = golden()  # (EV-B, PART-003) 쌍은 한 줄뿐이라 PK 중복만이 원인
+        t["Demand"].append(R("Demand", DemandID="D-01", EventID="EV-B", PartID="PART-003", Qty="1",
+                             NeedDate="2026-12-11", IsRequired="Y"))
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), {"D-01"})
+        self.assertNotIn("D-01", {r["DemandID"] for r in out["LineStatus"]})
+        t = golden()
+        t["Inbound"].append(dict(find(t, "Inbound", InboundID="IB-001")))
+        out = self.run_tables(t, "i")
+        self.assertEqual(rules(out, "Q08"), {"IB-001"})
+        self.assertFalse([r for r in out["ResidualSupply"] if r["SupplyType"] == "Inbound"])
+        t = golden()  # 복합 키는 `|`로 잇는다(7장). 두 행 모두 격리되어 주창고 재고 행이 없는 셈
+        inv(t, "PART-001", "CEN-P", "99")
+        out = self.run_tables(t, "v")
+        self.assertEqual(rules(out, "Q08"), {"PART-001|CEN-P|2026-12-07"})
+        self.assertEqual(total(out), "0")
+
+    def test_unmapped_value_in_non_enum_column_alone_is_q08(self):
+        t = golden()
+        t["ValueMap"].append(R("ValueMap", TableName="Inbound", Column="CenterID", SourceValue="원주",
+                               StandardValue="CEN-P"))
+        find(t, "Inbound", InboundID="IB-001")["CenterID"] = "원주"
+        ibound(t, "IB-X", c="미지", OpenQty="3", ETA="2026-12-09", Status="Open")  # 센터 열은 enum이 아님
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), {"IB-X"})
+        self.assertEqual([r["SupplyID"] for r in out["ResidualSupply"] if r["SupplyType"] == "Inbound"], ["IB-001"])
+
+    def test_data_incomplete_by_event_only(self):
+        # 5장 5항 "Q08 격리 행이 있는 자재·이벤트 줄"을 자재 또는 이벤트가 같은 줄로 읽는다(README 해석 11).
+        t = golden()
+        inv(t, "PART-009", "CEN-P", "5")  # 격리 행의 자재는 다른 줄과 겹치지 않는다
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-A", PartID="PART-009", Qty="0",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), {"D-05"})
+        self.assertEqual({r["DemandID"]: r["DataIncomplete"] for r in out["LineStatus"]},
+                         {"D-01": "Y", "D-02": "N", "D-03": "N", "D-04": "N"})
+
+    # ---- 정렬
+    def test_input_row_order_does_not_change_result(self):
+        # 같은 이벤트·필요일·Priority 두 줄은 5장 4항(같은 (이벤트, 자재) 2줄은 Q08) 때문에 같은 자재를 두고
+        # 경쟁할 수 없다. 그래서 DemandID 키는 결과로 관측되지 않는다(동치 변이). 대신 입력 순서 무관을 확인한다.
+        t = golden()
+        s1(t)
+        a = self.run_tables(t, "fwd")
+        for k in t:
+            t[k].reverse()
+        b = self.run_tables(t, "rev")
+        self.assertEqual(a, b)
+
+
 class Contract(Base):
     def test_output_format(self):
         t = golden()
@@ -587,19 +887,27 @@ class Invariants(Base):
         for name in STATES:
             self.assertEqual(spec_calc.check_invariants(self.state(name)), [], name)
 
-    def _viol(self, mutate):
-        out = self.good()
-        mutate(out)
-        return spec_calc.check_invariants(out)
-
     def test_each_invariant_detects_violation(self):
-        def lot_over(o): row(o, "ResidualSupply", SupplyType="Inbound", SupplyID="IB-001").update(AllocatedQty="9")
+        # 번호는 검증기의 것: 1 공급 배정 <= 수량, 2 Current <= OnTime <= Qty, 3 총량 보존, 4 줄 배정 합,
+        # 5 배정 행 양수·키 유일, 6 DQ 키 유일·이벤트 상태. 1은 항상 3도 같이 깨고(잔여 < 0), 3·4·5의 일부도 연쇄라
+        # 연쇄가 없는 변조만 `only`로 집합 전체를 고정한다.
+        def opt_over(o): row(o, "ResidualSupply", SupplyType="Option", SupplyID="OPT-T").update(TotalQty="4",
+                                                                                              ResidualQty="-1")
 
-        def line_order(o): row(o, "LineStatus", DemandID="D-02").update(CurrentQty="7", OnTimeQty="6")
+        def ontime_below_current(o): row(o, "LineStatus", DemandID="D-02").update(OnTimeQty="4")
+
+        def fill_order(o): row(o, "LineStatus", DemandID="D-02").update(FillOnTime="0.2000")
 
         def conservation(o): row(o, "ResidualSupply", SupplyType="Stock", SupplyID="PART-001").update(ResidualQty="3")
 
-        def stage1(o): row(o, "Allocation", DemandID="D-02", Stage="1").update(AllocQty="4")
+        def alloc_sum(o): row(o, "ResidualSupply", SupplyType="Stock", SupplyID="PART-001").update(
+            AllocatedQty="14", ResidualQty="1")
+
+        def stage1_sum(o): row(o, "LineStatus", DemandID="D-02").update(CurrentQty="6")
+
+        def line_over(o): o["Allocation"].append(dict(PartID="PART-001", DemandID="D-02", EventID="EV-B", Stage="3",
+                                                       SupplyType="Inbound", SupplyID="IB-001", AllocQty="1",
+                                                       SupplyEta="2026-12-14", OnTime="N"))
 
         def alloc_zero(o): row(o, "Allocation", DemandID="D-02", Stage="1").update(AllocQty="0")
 
@@ -609,9 +917,20 @@ class Invariants(Base):
 
         def ev_worst(o): row(o, "EventStatus", EventID="EV-B").update(EventStatus="위험")
 
-        for f in (lot_over, line_order, conservation, stage1, alloc_zero, alloc_dup, dq_dup, ev_worst):
+        cases = [(opt_over, "불변식1", {"불변식1", "불변식3"}), (ontime_below_current, "불변식2", {"불변식2"}),
+                 (fill_order, "불변식2", {"불변식2"}), (conservation, "불변식3", {"불변식3"}),
+                 (alloc_sum, "불변식3", {"불변식3"}), (stage1_sum, "불변식4", {"불변식4"}),
+                 (line_over, "불변식4", {"불변식3", "불변식4"}), (alloc_zero, "불변식5", None),
+                 (alloc_dup, "불변식5", None), (dq_dup, "불변식6", {"불변식6"}), (ev_worst, "불변식6", {"불변식6"})]
+        for f, prefix, only in cases:
             with self.subTest(f.__name__):
-                self.assertTrue(self._viol(f), f.__name__)
+                out = self.good()
+                f(out)
+                msgs = spec_calc.check_invariants(out)
+                got = {m.split()[0] for m in msgs}  # 메시지 접두("불변식N")
+                self.assertIn(prefix, got, msgs)
+                if only:
+                    self.assertEqual(got, only, msgs)
 
     def test_main_returns_1_on_violation(self):
         orig = spec_calc.compute
@@ -629,6 +948,76 @@ class Invariants(Base):
         finally:
             spec_calc.compute = orig
         self.assertEqual(self.code, 1)
+
+
+class Cli(Base):
+    """종료 코드 2(입력 오류)는 실제 CLI(`python -I`)로 확인한다. 트레이스백이 나오면 안 된다."""
+
+    def cli(self, *args):
+        return subprocess.run([sys.executable, "-I", os.path.join(HERE, "spec_calc.py"), *args],
+                              capture_output=True, text=True, encoding="utf-8")
+
+    def exit2(self, t, label, out=None):
+        inp = os.path.join(self.tmp, "in_" + label)
+        write_inputs(t, inp)
+        p = self.cli(inp, out or os.path.join(self.tmp, "out_" + label))
+        self.assertEqual(p.returncode, 2, (label, p.stderr))
+        self.assertIn("입력 오류", p.stderr, label)
+        self.assertNotIn("Traceback", p.stderr, label)
+
+    def test_settings_errors_exit2(self):
+        def missing(t): t["Settings"].remove(find(t, "Settings", Key="BufferDays"))
+
+        def blank(t): setting(t, "BufferDays", "")
+
+        def dup(t): t["Settings"].append(R("Settings", Key="AsOfDate", Value="2026-12-07"))
+
+        cases = {"key_missing": missing, "key_blank": blank, "key_dup": dup,
+                 "priority": lambda t: setting(t, "PriorityOrder", "Sideways"),
+                 "policy": lambda t: setting(t, "InboundPolicy", "Lifo")}
+        for k, v in [("DelayCostPerDay", "NaN"), ("DelayCostPerDay", "Infinity"), ("DelayCostPerDay", "-1"),
+                     ("DelayCostPerDay", "1_0"), ("DelayCostPerDay", "1e3"), ("BufferDays", "-1"),
+                     ("BufferDays", "1_0"), ("BufferDays", "1.5"), ("ToleranceQty", "-1"), ("ToleranceQty", "1_0"),
+                     ("AsOfDate", "2026-02-30"), ("DefaultSnapshotDate", "2026-13-01")]:
+            cases[f"bad_{k}_{v}"] = lambda t, k=k, v=v: setting(t, k, v)
+        for label, f in cases.items():
+            with self.subTest(label):
+                t = golden()
+                f(t)
+                self.exit2(t, label.replace("-", "m"))
+
+    def test_zero_values_are_valid(self):
+        t = golden()
+        setting(t, "DelayCostPerDay", "0")
+        self.run_tables(t)
+        self.assertEqual(self.code, 0)
+
+    def test_empty_csv_and_bad_bytes_exit2(self):
+        for label, data in [("empty", b""), ("bad_utf8", b"\xff\xfe\xfa\xfb")]:
+            with self.subTest(label):
+                inp = os.path.join(self.tmp, "in_" + label)
+                write_inputs(golden(), inp)
+                with open(os.path.join(inp, "Events.csv"), "wb") as f:
+                    f.write(data)
+                p = self.cli(inp, os.path.join(self.tmp, "out_" + label))
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertNotIn("Traceback", p.stderr)
+
+    def test_wrong_argument_count_exit2(self):
+        self.assertEqual(self.cli().returncode, 2)
+        self.assertEqual(self.cli("a", "b", "c").returncode, 2)
+
+    def test_exit2_removes_previous_outputs(self):
+        # 계약서에 규정이 없는 동작: 이전 실행의 결과 CSV가 새 결과처럼 남지 않게 한다
+        t = golden()
+        inp, outp = os.path.join(self.tmp, "in"), os.path.join(self.tmp, "out")
+        write_inputs(t, inp)
+        self.assertEqual(self.cli(inp, outp).returncode, 0)
+        self.assertEqual(len(os.listdir(outp)), 8)
+        setting(t, "PriorityOrder", "Sideways")
+        write_inputs(t, inp)
+        self.assertEqual(self.cli(inp, outp).returncode, 2)
+        self.assertEqual(os.listdir(outp), [])
 
 
 if __name__ == "__main__":
