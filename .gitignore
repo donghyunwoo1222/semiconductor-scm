@@ -1,0 +1,8 @@
+﻿backup/
+work/
+out/
+*.xlsx
+*.pbix
+~$*
+__pycache__/
+docs/private/
