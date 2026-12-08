@@ -14,9 +14,9 @@
 
 ## 결정과 이유 (버린 대안)
 - 계약서 9.2 S3는 이미 Q09를 포함하도록 고쳐져 있어(이슈 본문의 "불일치"는 해소됨) 규칙 그대로 구현했고 S3에서 Q02·Q09·I01이 나온다.
-- Q06 RowKey는 이슈 제안대로 `<EventID>/<PartID>` 한 줄, Detail에 안을 모두 적는다. 계약서는 RowKey를 정하지 않았고 검증기는 안마다 한 행이다(아래 차이 1). 계열은 Transfer+Expedite 한 계열, Reschedule 다른 계열(`OptionActive`와 같다).
-- Q04는 이슈 제안대로 취소·거절이 아닌 모든 Transfer에 적용(Proposed 포함). 계약서 문구에는 상태 제한이 없다. 검증기는 Selected·Shipped·Received만 본다(차이 2).
-- Q08 복합 키 구분자는 이슈 제안대로 `/`. 수집 단계의 `_K`는 `|`라서 `Text.Replace`로 바꾼다(차이 3). Q08은 `Quarantine` + `OptionTransition`을 합치고 PK 중복 행은 한 건으로 합쳐진다.
+- Q06 RowKey는 안마다 `OptionID` 한 행(오케스트레이터 결정, 처음엔 이슈 제안 `<EventID>/<PartID>` 한 줄로 만들었다). Detail에 같은 줄의 안을 모두 적는다. 계열은 Transfer+Expedite 한 계열, Reschedule 다른 계열(`OptionActive`와 같다).
+- Q04는 Selected·Shipped·Received Transfer만 검사하고 Proposed는 제외(오케스트레이터 결정, 처음엔 이슈 제안대로 취소·거절 아닌 모든 Transfer).
+- Q08 복합 키 구분자는 수집 단계 `_K`와 같은 `|`(오케스트레이터 결정, 처음엔 `/`로 바꿨다). Q08은 `Quarantine` + `OptionTransition`을 합치고 PK 중복 행은 한 건으로 합쳐진다.
 - Q01은 Open 입고와 취소·거절이 아닌 Transfer/Expedite만 본다(Received 입고는 ETA가 필요 없다고 해석). Q01·Q09·Q10은 센터 구분 없이 입력 표 전체, Q07은 6.2 가산 후보(주창고)만. 모두 계약서에 명시가 없는 해석이다.
 - I01은 이벤트와 연결된 Received Transfer/Expedite만(Inbound는 이벤트·필요일 연결이 없어 비교 불가).
 - Q05: ① 2단계에 투입된 안의 수량이 실제 배정량보다 큼, ② 같은 줄에 활성 Reschedule과 이관·긴급이 함께 있으면 관련 안마다 한 행.
@@ -41,11 +41,8 @@
 - 하드코딩 검색: 새 파일 4개에서 날짜(`yyyy-mm-dd`)·ID(`PART-`, `EV-`, `OPT-` 등) 리터럴 `grep` 결과 0건.
 - 검증기 시험 `python -I verify/test_spec_calc.py` 40개 통과. Excel 프로세스는 실행 뒤 0개.
 
-## 쿼리와 검증기의 차이 (모두 계약서가 정하지 않은 부분, 샘플에 맞춰 고치지 않았다)
-1. Q06 RowKey: 쿼리 `<EventID>/<PartID>` 1행(이슈 제안) vs 검증기 관련 안마다 `OptionID` 1행.
-2. Q04 범위: 쿼리는 Proposed Transfer도 검사(OPT-W) vs 검증기는 Selected·Shipped·Received만.
-3. Q08 복합 키 구분자: 쿼리 `/` vs 검증기 `|`(이슈는 `/`).
-4. 사례 D의 `Q08 D-04`(Demand, REF_MISSING)는 #6의 `prep_Demand` 참조 검사가 낸 것이다. Inventory 줄이 격리되어 PART-003이 사라지자 Demand 참조가 깨진 것으로 본다. 검증기는 자재를 모든 입력 표(실사 포함)에서 찾으므로 내지 않는다. #6 규칙의 해석 차이이고 이번 이슈 범위 밖이다.
+## 쿼리와 검증기의 차이
+세 가지 차이(Q06 RowKey, Q04 범위, Q08 구분자)는 오케스트레이터 결정으로 쿼리를 검증기 쪽에 맞췄다(계약서 7장 키 형식 명시는 오케스트레이터). 남은 차이: 사례 D의 `Q08 D-04`(Demand, REF_MISSING)는 #6 `prep_Demand` 참조 검사가 낸 것이다(Inventory 줄이 격리돼 PART-003이 사라짐). 검증기는 자재를 모든 입력 표에서 찾아 내지 않는다. #6 해석 차이이고 이번 범위 밖이다.
 
 ## 배운 점
 - 이미 있는 중간 표(`OptionActive`의 이관 가능량, `AvailableNowDetail`의 가산 사유)를 재사용하면 DQ와 배정이 같은 판정을 쓰게 되어 어긋날 일이 없다.
@@ -55,6 +52,5 @@
 - 실사(CycleCount): 창고에서 실제로 세어 장부와 비교하는 재고 점검. ETA: 도착 예정일. 격리: 계산에서 빼고 따로 모아 둠. 이관(Transfer): 다른 센터에서 옮겨 오기, 긴급(Expedite): 빠른 운송으로 당겨 오기, 일정 조정(Reschedule): 필요일 자체를 미루기.
 
 ## 다음
-- 오케스트레이터가 차이 1~3(키 형식·Q04 범위)을 결정하면 쿼리 또는 검증기 한쪽을 맞춘다(#12).
 - 필요하면 `LineStatus`에 `LineIncomplete` 조건을 합친다.
 - 미확인: 수천 줄 이상의 성능, 무작위 다센터 데이터에서의 대조, `RefreshAll` 단일 호출 경로, Power BI.

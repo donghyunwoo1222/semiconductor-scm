@@ -1,5 +1,5 @@
 // 규칙별 위반 후보 행 {RuleID, TableName, RowKey, Detail}(중복·정렬·심각도는 DQ_Issues가 한다). 임계값은 Cfg(AsOfDate, ToleranceQty)만 쓴다.
-// 범위 해석(계약서에 명시 없음, TIL 기록): Q01은 Open 입고와 취소·거절 아닌 Transfer/Expedite, Q04는 취소·거절 아닌 Transfer, Q01·Q09·Q10은 센터 구분 없이 입력 표 전체,
+// 범위 해석(계약서에 명시 없음, TIL 기록): Q01은 Open 입고와 취소·거절 아닌 Transfer/Expedite, Q04는 Selected·Shipped·Received Transfer, Q01·Q09·Q10은 센터 구분 없이 입력 표 전체,
 // Q07은 6.2 가산 후보(주창고, AvailableNowDetail), I01은 이벤트와 연결된 Received 대응안만(Inbound는 이벤트 연결 없음).
 let
     Asof = Cfg[AsOfDate],
@@ -27,7 +27,7 @@ let
 
     // Q04: 이관 가능량은 OptionActive가 계산한다(배정 제외도 같은 값을 쓴다).
     Tr = Record.FromList(Table.Column(OptionActive, "TransferableQty"), Table.Column(OptionActive, "OptionID")),
-    Q04 = List.Transform(List.Select(OR, (o) => o[OptionType] = "Transfer" and live(o) and o[Qty] > Record.Field(Tr, o[OptionID])),
+    Q04 = List.Transform(List.Select(OR, (o) => o[OptionType] = "Transfer" and List.Contains({"Selected", "Shipped", "Received"}, o[Status]) and o[Qty] > Record.Field(Tr, o[OptionID])),
               (o) => {"Q04", "ResponseOptions", o[OptionID], "이관 수량 " & n(o[Qty]) & " > 이관 가능량 " & n(Record.Field(Tr, o[OptionID])) & " (출발 " & (o[SourceCenterID] ?? "없음") & ")"}),
 
     // Q05: ① 2단계에 투입된 안의 수량이 실제 배정량보다 큼(초과 충족) ② 같은 줄에 Reschedule과 이관·긴급이 함께 활성.
@@ -43,10 +43,10 @@ let
 
     // Q06: 같은 (이벤트, 자재, 계열)의 활성 안이 2건 이상이면 줄마다 한 행(RowKey = 이벤트/자재). Detail에 안을 모두 적는다.
     Keys6 = List.Distinct(List.Transform(Act, (o) => LineKey(o) & "|" & family(o))),
-    Q06 = List.RemoveNulls(List.Transform(Keys6, (k) =>
+    Q06 = List.Combine(List.Transform(Keys6, (k) =>
               let m = List.Select(Act, (o) => LineKey(o) & "|" & family(o) = k),
                   ids = List.Sort(List.Transform(m, (o) => o[OptionID]))
-              in if List.Count(m) >= 2 then {"Q06", "ResponseOptions", LineKey(m{0}), "활성 대응안 " & n(List.Count(m)) & "건: " & Text.Combine(ids, ", ") & " (OptionID 첫 건만 배정)"} else null)),
+              in if List.Count(m) >= 2 then List.Transform(m, (o) => {"Q06", "ResponseOptions", o[OptionID], "같은 줄(" & LineKey(o) & ") 활성 대응안 " & n(List.Count(m)) & "건: " & Text.Combine(ids, ", ") & " (OptionID 첫 건만 배정)"}) else {})),
 
     // Q07: 6.2 가산 후보 중 일자가 AsOfDate보다 미래이거나 SnapshotDate 이전(이미 재고 포함 가능성). 일자 공란은 Q08이라 DateUsed가 있는 행만.
     TblOf = (t as text) as text => if t = "Option" then "ResponseOptions" else if t = "Return" then "Returns" else "Inbound",
@@ -70,7 +70,7 @@ let
                         then {"I01", "ResponseOptions", o[OptionID], "입고일 " & fmt(o[ReceivedDate]) & " > 유효 필요일 " & fmt(l[EffectiveNeedDate]) & " (지연 입고 기록)"} else null)),
 
     // Q08: 수집 단계 격리(Quarantine) + 대응안 상태 위반(OptionTransition). 복합 키는 "/"로 잇는다.
-    Q08 = List.Transform(Table.ToRecords(Quarantine), (q) => {"Q08", q[TableName], Text.Replace(q[RowKey] ?? "", "|", "/"), q[Detail]})
+    Q08 = List.Transform(Table.ToRecords(Quarantine), (q) => {"Q08", q[TableName], q[RowKey] ?? "", q[Detail]})
         & List.Transform(Table.ToRecords(OptionTransition), (t) => {"Q08", t[TableName], t[RowKey], t[Detail]}),
 
     All = Q01 & Q02 & Q04 & Q05a & Q05b & Q06 & Q07 & Q08 & Q09 & Q10 & I01
