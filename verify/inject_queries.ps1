@@ -3,8 +3,8 @@ Power Query 쿼리(pq/*.pq)를 통합문서 작업 사본에 주입하고 새로
 
   powershell -NoProfile -File "verify/inject_queries.ps1" -Workbook "work/s6/SCM_Workbench.xlsx" -PqDir pq [-DumpDir work/s6/out/S0] [-Diag] [-NoSave]
 
-- 기존 stg_*·Quarantine·diag_* 시트, 연결, 쿼리를 모두 지우고 다시 주입한다(멱등). 입력 표(in_*)는 건드리지 않는다.
-- 주입 순서: fn_* -> Cfg -> prep_* -> stg_* -> Quarantine. stg_*와 Quarantine은 시트 표로 적재하고 나머지는 연결 전용.
+- 기존 stg_*·Quarantine·배정 단계(#7)·diag_* 시트, 연결, 쿼리를 모두 지우고 다시 주입한다(멱등). 입력 표(in_*)는 건드리지 않는다.
+- 주입 순서: fn_* -> Cfg -> prep_* -> stg_* -> Quarantine -> 배정 5개(OptionActive, DemandSorted, AvailableNowDetail, AvailableNow, Allocation). stg_*·Quarantine·배정 5개는 시트 표로 적재하고 나머지는 연결 전용.
 - -Diag : 검증용 쿼리 diag_Cfg(Cfg 값), diag_Rows(쿼리별 행 수·오류 메시지)를 추가로 적재한다(pq/에 두지 않는 임시 쿼리).
 - -DumpDir : 적재된 표를 <쿼리명>.csv(UTF-8, 날짜 yyyy-MM-dd)로 내보내고, 새로 고침 오류는 _errors.txt에 쓴다.
 - -NoSave : 저장하지 않는다.
@@ -31,10 +31,12 @@ if (-not (Test-Path -LiteralPath $WbPath)) { Fail "통합문서 없음: $WbPath"
 # --- 1. 쿼리 파일을 Excel을 열기 전에 읽는다(UTF-8) ---
 $files = @(Get-ChildItem -LiteralPath $PqRoot -Filter *.pq)
 if ($files.Count -eq 0) { Fail "pq 파일 없음: $PqRoot" }
-function Order([string]$n) { if ($n -like 'fn_*') { 0 } elseif ($n -eq 'Cfg') { 1 } elseif ($n -like 'prep_*') { 2 } elseif ($n -like 'stg_*') { 3 } else { 4 } }
+# 배정 단계(#7) 출력 쿼리: 의존 순서대로 주입하고 모두 시트 표로 적재한다
+$AllocNames = @('OptionActive', 'DemandSorted', 'AvailableNowDetail', 'AvailableNow', 'Allocation')
+function Order([string]$n) { if ($n -like 'fn_*') { 0 } elseif ($n -eq 'Cfg') { 1 } elseif ($n -like 'prep_*') { 2 } elseif ($n -like 'stg_*') { 3 } elseif ($AllocNames -contains $n) { 5 + [array]::IndexOf($AllocNames, $n) } else { 4 } }
 $queries = @($files | ForEach-Object { [pscustomobject]@{ Name = $_.BaseName; Formula = [IO.File]::ReadAllText($_.FullName, (New-Object Text.UTF8Encoding($false))) } } |
     Sort-Object @{ Expression = { Order $_.Name } }, Name)
-$loadNames = @($queries | Where-Object { $_.Name -like 'stg_*' -or $_.Name -eq 'Quarantine' } | ForEach-Object { $_.Name })
+$loadNames = @($queries | Where-Object { $_.Name -like 'stg_*' -or $_.Name -eq 'Quarantine' -or $AllocNames -contains $_.Name } | ForEach-Object { $_.Name })
 
 if ($Diag) {
     $queries += [pscustomobject]@{ Name = 'diag_Cfg'; Formula = @'
@@ -75,7 +77,7 @@ try {
 
     # 이전 주입물 제거: 출력 시트 -> 연결 -> 쿼리
     foreach ($ws in @($wb.Worksheets | ForEach-Object { $_ })) {
-        if ($ws.Name -like 'stg_*' -or $ws.Name -eq 'Quarantine' -or $ws.Name -like 'diag_*') { [void]$ws.Delete() }
+        if ($ws.Name -like 'stg_*' -or $ws.Name -eq 'Quarantine' -or $ws.Name -like 'diag_*' -or $AllocNames -contains $ws.Name) { [void]$ws.Delete() }
     }
     foreach ($c in @($wb.Connections | ForEach-Object { $_ })) { try { [void]$c.Delete() } catch {} }
     while ($wb.Queries.Count -gt 0) { $wb.Queries.Item(1).Delete() }
