@@ -629,6 +629,8 @@ def compute(c, S, dq):
     for o in options:
         if o["Status"] in ("Rejected", "Cancelled"):
             continue
+        if o["Type"] == "Reschedule" and o["Status"] in ("Shipped", "Received"):
+            continue  # 6.6: Reschedule의 활성 상태는 Selected뿐(Q08은 #10)
         l = line_of.get((o["EventID"], o["PartID"]))
         delay = covers = None
         if o["Type"] == "Reschedule":
@@ -636,8 +638,7 @@ def compute(c, S, dq):
             if o["RevisedInstallDate"]:
                 delay = max(0, (o["RevisedInstallDate"] - events[o["EventID"]]["InstallDate"]).days)
         else:
-            if l:
-                covers = "Y" if o["Qty"] >= l["Qty"] - cur[l["DemandID"]] else "N"
+            covers = "Y" if l and o["Qty"] >= l["Qty"] - cur[l["DemandID"]] else "N"  # 줄이 없으면 N(7장 Y/N만)
             if l and o["ETA"]:
                 delay = max(0, (o["ETA"] - l["Need"]).days)
         total = None if delay is None else o["AddCost"] + delay * S["DelayCostPerDay"]
@@ -648,8 +649,8 @@ def compute(c, S, dq):
         l = line_of.get((o["EventID"], o["PartID"]))
         margin = (l["Need"] - o["ETA"]).days if o["Type"] != "Reschedule" and l and o["ETA"] else None
         badge = []
-        if v["covers"] == "N":
-            badge.append("미충족 N")
+        if v["covers"] == "N" and l:
+            badge.append("미충족 %d" % (l["Qty"] - cur[l["DemandID"]] - o["Qty"]))  # N = 부족분 − 안 수량
         if v["delay"] is None:
             badge.append("비교 불가")
         if margin is not None and margin < 0:
@@ -659,7 +660,7 @@ def compute(c, S, dq):
         cmp_rows.append(dict(OptionID=oid, EventID=o["EventID"], PartID=o["PartID"], OptionType=o["Type"],
                              CoversShortfall=v["covers"] or "", DelayDays="" if v["delay"] is None else v["delay"],
                              MarginDays="" if margin is None else margin, AddCost=f_money(o["AddCost"]),
-                             TotalCost=f_money(v["total"]), Badge=" / ".join(badge)))
+                             TotalCost=f_money(v["total"]), Badge="; ".join(badge)))
 
     # 6.5 손익분기: 같은 (이벤트, 자재)에서 부족분을 채우고 비교 가능한 안끼리
     be_rows = []
