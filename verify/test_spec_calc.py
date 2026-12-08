@@ -285,8 +285,9 @@ class Golden(Base):
     def test_s8_transfer_excluded(self):
         out = self.state("S8")
         self.assertFalse([r for r in out["Allocation"] if r["Stage"] == "2"])
-        self.assertEqual(row(out, "ResidualSupply", SupplyType="Option", SupplyID="OPT-T")["ResidualQty"], "6")
-        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["DataIncomplete"], "Y")
+        # 계약서 7장: Q04로 제외된 안은 ResidualSupply 행을 만들지 않고, 6.4: DataIncomplete도 바꾸지 않는다
+        self.assertFalse([r for r in out["ResidualSupply"] if r["SupplyType"] == "Option"])
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["DataIncomplete"], "N")
         self.assertEqual(row(out, "LineStatus", DemandID="D-01")["DataIncomplete"], "N")
 
     def test_s1_residual_option_and_stage2(self):

@@ -25,9 +25,9 @@ python -I verify/test_spec_calc.py                          # 시험 40개 (pyth
 8. [해석] **OptionCompare·Breakeven 범위**: 대응안 중 Rejected·Cancelled를 뺀 전부가 OptionCompare. Breakeven은 같은 (이벤트, 자재)에서 CoversShortfall=Y이고 총비용을 낼 수 있는 안끼리 모든 쌍. (OptionLow, OptionHigh)=(AddCost 낮은 쪽, 높은 쪽), 동률이면 OptionID 순. 교차가 있으면 Note 빈 값, PerDay는 소수 둘째 자리.
 9. [해석] **KPI 행**: KpiFillCurrent는 ALL과 수요 줄이 있는 자재마다 `PART:<id>`. KpiInventoryAccuracy는 ALL과 주창고 최신 실사가 있는 자재마다 `PART:<id>`(1.0000 또는 0.0000). 정확도는 주창고 기준, Q02는 8장 문구대로 모든 센터의 최신 실사 기준. 분모 0이면 Value 빈 값.
 10. [해석] **Q08 격리 범위**: 오류 행은 통째로 계산에서 뺀다. 예: Open 로트인데 ReceivedQty가 있고 ReceivedDate가 공란이면 로트 전체가 빠진다. "허용되지 않는 상태 전이"는 현재 상태만 보는 입력으로는 알 수 없어 구현하지 않았다(Reschedule의 Shipped·Received만 오류).
-11. [해석] **DataIncomplete**: Q08 행이 가리키는 자재 또는 이벤트가 같은 줄은 Y. Q04로 무시된 대응안은 그 (이벤트, 자재) 줄만 Y. 격리된 Demand 줄 자체는 LineStatus에 나오지 않는다. "정상으로 확정하지 않는다"는 줄 상태를 바꾸지 않고 플래그로만 보였다.
+11. [해석] **DataIncomplete**: Q08 행이 가리키는 자재 또는 이벤트가 같은 줄은 Y. Q04로 무시된 대응안은 DataIncomplete를 바꾸지 않는다(계약서 6.4, #8 이후 수정). 격리된 Demand 줄 자체는 LineStatus에 나오지 않는다. "정상으로 확정하지 않는다"는 줄 상태를 바꾸지 않고 플래그로만 보였다.
 12. [해석] **줄이 없는 이벤트**: EventStatus의 상태도 빈 값(정상이 아니다). 비필수 줄만 있으면 Readiness는 빈 값, 상태는 줄 상태의 최악.
 13. [해석] **I01·Q05·Q06·Q07 범위**: I01은 Received 대응안만(Inbound는 이벤트와 연결이 없다). Q05(초과)는 2단계에 쓰인 안만. Q06은 Transfer+Expedite를 한 계열, Reschedule을 다른 계열로 보고 관련 안마다 한 행(RowKey=OptionID). Q07은 가산 대상(Inbound ReceivedQty>0, Received 대응안, Passed 반납)에만, 일자 ≤ SnapshotDate도 포함.
 14. [해석] **Inbound.ReceivedQty**는 Status와 관계없이 더한다. 2단계 후보는 Q04 위반을 뺀 뒤 OptionID 첫 건.
-15. [해석] **ResidualSupply 행**: Stock은 주창고 최신 재고가 있거나 수요 줄이 있는 자재, Option은 활성 Transfer/Expedite(Selected·Shipped, 이벤트가 활성)이며 Q04·Q06 탈락분 포함, Reschedule 제외, Inbound는 주창고 Open 로트.
+15. [해석] **ResidualSupply 행**: Stock은 주창고 최신 재고가 있거나 수요 줄이 있는 자재, Option은 활성 Transfer/Expedite(Selected·Shipped, 이벤트가 활성)이며 Q04로 제외된 안은 행을 만들지 않고(계약서 7장, #8 이후 수정), Reschedule 제외, Inbound는 주창고 Open 로트.
 16. [해석] **ValueMap**: 해당 (표, 열)에 매핑이 하나라도 있으면 매핑에 없는 비어 있지 않은 값은 unmapped로 Q08. 표준값 그대로인 입력은 매핑이 있는 열에서는 오류가 되므로 표준 스키마 입력(ValueMap 빈 표)에서만 항등으로 쓴다.

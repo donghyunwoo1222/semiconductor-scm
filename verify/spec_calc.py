@@ -491,7 +491,6 @@ def compute(c, S, dq):
         if o["Qty"] > cap:
             q04.add(o["OptionID"])
             dq.add("Q04", "ResponseOptions", o["OptionID"], f"이관 수량 {o['Qty']} > 이관 가능량 {cap}")
-            dq.refs.append(("pair", o["EventID"], o["PartID"]))
 
     # 6.3 2단계 후보 / Q06 / Q05(동시 활성)
     dgroups = defaultdict(list)
@@ -616,7 +615,8 @@ def compute(c, S, dq):
     for p in parts:
         residual("Stock", p, p, total_stock[p])
     for o in options:
-        if o["Type"] in ("Transfer", "Expedite") and o["Status"] in ("Selected", "Shipped") and o["EventID"] in active:
+        if (o["Type"] in ("Transfer", "Expedite") and o["Status"] in ("Selected", "Shipped") and o["EventID"] in active
+                and o["OptionID"] not in q04):
             residual("Option", o["OptionID"], o["PartID"], o["Qty"])
     for p in sorted(lots):
         for lot in lots[p]:
