@@ -241,6 +241,24 @@ def build_random(seed):
              AddCost=str(rng.randint(80, 200))),  # 초과 충족
         dict(base, OptionID="OPT-03", OptionType="Reschedule", Qty="0", EtaStatus="", AddCost=str(rng.randint(30, 120)),
              RevisedNeedDate=_d(nd0, 5), RevisedInstallDate=_d(nd0, 6))]
+    # spec_calc의 다른 규칙을 흔드는 구조적 경계(모든 seed에 항상 있다)
+    avail = {(r["PartID"], r["CenterID"]): int(r["OnHandQty"]) - int(r["ReserveQty"]) for r in inv}
+    ex = dict(Status="Selected", EtaStatus="확정", TransportMode="Air", Incoterm="DAP", TransitDays="2",
+              CustomsDays="1", ETA=_d(asof, 5), ShipDate=_d(asof, 2))
+    t["ResponseOptions"] += [
+        # Q04: 선택된 이관 수량이 출발 센터 이관 가능량보다 2 많다
+        dict(ex, OptionID="OPT-04", EventID="EV-02", PartID=p2, OptionType="Transfer", SourceCenterID="CEN-T",
+             Qty=str(avail[(p2, "CEN-T")] + 2), AddCost="20", TransportMode="Ground"),
+        # Q06: 같은 (이벤트, 자재)에 같은 계열(Expedite) 활성 2건
+        dict(ex, OptionID="OPT-05", EventID="EV-03", PartID=p3, OptionType="Expedite", Qty="1", AddCost="90"),
+        dict(ex, OptionID="OPT-06", EventID="EV-03", PartID=p3, OptionType="Expedite", Qty="2", AddCost="95"),
+        # Received 이관(재고 풀로 들어가는 안)
+        dict(ex, OptionID="OPT-07", EventID="EV-04", PartID=p4, OptionType="Transfer", SourceCenterID="CEN-S",
+             Qty="1", AddCost="15", Status="Received", ReceivedDate=_d(asof, -1), ETA=_d(asof, -1),
+             ShipDate=_d(asof, -2), TransportMode="Ground"),
+        # 활성 Reschedule
+        dict(OptionID="OPT-08", EventID="EV-04", PartID=p4, OptionType="Reschedule", Qty="0", AddCost="40",
+             RevisedNeedDate=_d(nd4, 4), RevisedInstallDate=_d(nd4, 5), Status="Selected")]
     return t
 
 
@@ -260,13 +278,18 @@ def check(tables):
                     assert re.fullmatch(r"-?\d+", v), "%s.%s 정수 아님 %r" % (t, c, v)
                 if (c.endswith("Date") or c == "ETA") and v != "":
                     assert DATE_RE.match(v), "%s.%s 날짜 형식 %r" % (t, c, v)
+                    try:
+                        dt.date.fromisoformat(v)
+                    except ValueError:
+                        raise AssertionError("%s.%s 없는 날짜 %r" % (t, c, v))
         keys = [tuple(r.get(k, "") for k in PK[t]) for r in rows]
         assert len(keys) == len(set(keys)), "%s PK 중복" % t
 
 
-def write_tables(tables, folder):
+def write_tables(tables, folder, columns=COLUMNS):
+    """columns: 표별 헤더(행 dict의 키와 같은 이름). 대체 스키마는 원천 열 이름을 넘긴다."""
     os.makedirs(folder, exist_ok=True)
-    for t, cols in COLUMNS.items():
+    for t, cols in columns.items():
         with open(os.path.join(folder, t + ".csv"), "w", encoding="utf-8", newline="") as f:
             w = csv.writer(f, lineterminator="\n")
             w.writerow(cols)
@@ -282,7 +305,10 @@ def gen_golden(out):
 
 
 def gen_alt(out):
-    write_tables(build_alt(), out)  # 대체 코드는 표준 허용 값과 달라 check 대상이 아님(복원 후 비교는 시험에서)
+    # 대체 코드는 표준 허용 값과 달라 check 대상이 아님. 헤더는 원천 열 이름(ColumnMap.SourceColumn)
+    cols = {t: [_src_col(t, c) for c in COLUMNS[t]] for t in DATA_TABLES}
+    cols["ColumnMap"], cols["ValueMap"] = COLUMNS["ColumnMap"], COLUMNS["ValueMap"]
+    write_tables(build_alt(), out, cols)
 
 
 def gen_random(seed, out):

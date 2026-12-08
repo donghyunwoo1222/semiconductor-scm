@@ -3,8 +3,10 @@
 기대값은 계약서 9.1·9.2를 시험 안에 다시 적은 것이다(생성기 상수와 독립 대조).
 CC-2·CC-3 CountDate=2026-12-06은 계약서에 없는 가정값이다.
 """
+import contextlib
 import csv
 import hashlib
+import io
 import os
 import re
 import sys
@@ -13,6 +15,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_data as g  # noqa: E402
+import spec_calc as sc  # noqa: E402  (읽기만 한다. 파일 산출물을 검증기에 넣어 연결을 확인)
 
 STATES = ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7a", "S7b", "S8"]
 TABLE_NAMES = ["Settings", "Events", "Demand", "Inventory", "Inbound", "Returns",
@@ -313,6 +316,106 @@ class Random(unittest.TestCase):
                 need = {(d["PartID"], d["NeedDate"]) for d in t["Demand"]}
                 self.assertTrue(any((i["PartID"], i["ETA"]) in need for i in t["Inbound"]),
                                 "필요일=ETA 없음")
+
+
+def run_spec(inp, out):
+    """spec_calc.main을 호출해 (종료 코드, stderr)를 돌려준다."""
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = sc.main([inp, out])
+    return rc, err.getvalue()
+
+
+def out_rows(out, name):
+    with open(os.path.join(out, name + ".csv"), encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+class FileToSpecCalc(unittest.TestCase):
+    """생성기가 쓴 파일을 검증기에 넣는 연결 시험(메모리 결과만 보면 파일 결함을 놓친다)."""
+
+    def test_alt_files_headers_rows_and_s0_output(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as o1,                 tempfile.TemporaryDirectory() as o0, tempfile.TemporaryDirectory() as gd:
+            self.assertEqual(g.main(["alt", "--out", d]), 0)
+            t = read_dir(d)
+            cm = {(r[0], r[1]): r[2] for r in t["ColumnMap"][1:]}
+            for tn in TABLE_NAMES[:8]:
+                self.assertEqual(t[tn][0], [cm[(tn, c)] for c in g.COLUMNS[tn]], tn)
+                self.assertGreater(len(t[tn]), 1, tn + " 행 없음")
+                self.assertTrue(all(any(x for x in r) for r in t[tn][1:]), tn + " 빈 행")
+            self.assertGreater(len(t["ColumnMap"]), 1)
+            self.assertGreater(len(t["ValueMap"]), 1)
+            self.assertEqual(t["Events"][1][3], "CNF")  # 상태 코드가 표준값이 아니다
+            self.assertEqual(run_spec(d, o1), (0, ""))
+            d02 = next(r for r in out_rows(o1, "LineStatus") if r["DemandID"] == "D-02")
+            self.assertEqual(d02["FillCurrent"], "0.5000")  # 계약서 9.2 S0
+            # 같은 S0 입력의 표준 스키마 결과와 모든 출력 파일이 같다(이식성)
+            g.gen_golden(gd)
+            self.assertEqual(run_spec(os.path.join(gd, "S0"), o0), (0, ""))
+            self.assertEqual(tree_hash(o1), tree_hash(o0))
+
+    def test_golden_ten_states_run_and_s0_values(self):
+        with tempfile.TemporaryDirectory() as gd:
+            g.gen_golden(gd)
+            for s in STATES:
+                with tempfile.TemporaryDirectory() as o:
+                    self.assertEqual(run_spec(os.path.join(gd, s), o), (0, ""), s)
+                    if s == "S0":
+                        ls = {r["DemandID"]: r for r in out_rows(o, "LineStatus")}
+                        self.assertEqual(ls["D-02"]["FillCurrent"], "0.5000")
+                        self.assertEqual(ls["D-01"]["FillCurrent"], "1.0000")
+
+    def test_random_seeds_run_without_violation_and_hit_rules(self):
+        with tempfile.TemporaryDirectory() as root:
+            for s in range(1, 11):
+                d, o = os.path.join(root, "i%d" % s), os.path.join(root, "o%d" % s)
+                g.main(["random", "--seed", str(s), "--out", d])
+                self.assertEqual(run_spec(d, o), (0, ""), "seed%d" % s)
+                rules = {r["RuleID"] for r in out_rows(o, "DQ_Issues")}
+                self.assertLessEqual({"Q04", "Q06"}, rules, "seed%d DQ %s" % (s, rules))
+
+
+class CheckRejects(unittest.TestCase):
+    def bad(self, table, row, col, val):
+        t = g.build_golden("S0")
+        t[table][row][col] = val
+        with self.assertRaises(AssertionError):
+            g.check(t)
+
+    def test_each_violation_kind(self):
+        self.bad("Events", 0, "EventID", "EV-B")            # PK 중복
+        self.bad("Demand", 0, "Qty", "1.5")                  # 정수 형식
+        self.bad("Demand", 0, "NeedDate", "2026/12/09")      # 날짜 형식
+        self.bad("Demand", 0, "NeedDate", "2026-13-45")      # 형식은 맞지만 없는 날짜
+        self.bad("Inbound", 0, "ETA", "2026-02-30")
+        t = g.build_golden("S0")
+        t["Events"][0]["Bogus"] = "x"                        # 알 수 없는 열
+        with self.assertRaises(AssertionError):
+            g.check(t)
+
+
+class RandomStructure(unittest.TestCase):
+    def test_rule_boundaries_by_construction(self):
+        for s in range(1, 11):
+            with self.subTest(seed=s):
+                t = g.build_random(s)
+                inv = {(r["PartID"], r["CenterID"]): int(r["OnHandQty"]) - int(r["ReserveQty"])
+                       for r in t["Inventory"]}
+                opts = t["ResponseOptions"]
+                q04 = [o for o in opts if o["OptionType"] == "Transfer" and o["Status"] == "Selected"
+                       and int(o["Qty"]) > inv[(o["PartID"], o["SourceCenterID"])]]
+                self.assertTrue(q04, "Q04 구조 없음")
+                act = [o for o in opts if o["OptionType"] == "Expedite" and o["Status"] == "Selected"]
+                self.assertTrue(any(a is not b and (a["EventID"], a["PartID"]) == (b["EventID"], b["PartID"])
+                                    for a in act for b in act), "Q06 구조 없음")
+                self.assertTrue(any(o["OptionType"] == "Transfer" and o["Status"] == "Received" for o in opts))
+                self.assertTrue(any(o["OptionType"] == "Reschedule" and o["Status"] == "Selected" for o in opts))
+
+    def test_same_seed_bytes_identical(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            g.main(["random", "--seed", "7", "--out", a])
+            g.main(["random", "--seed", "7", "--out", b])
+            self.assertEqual(tree_hash(a), tree_hash(b))
 
 
 if __name__ == "__main__":
