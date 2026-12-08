@@ -29,12 +29,15 @@
 - **골든 S0~S6, S7a, S7b, S8 10개 상태 × (OptionCompare, Breakeven) = 20개 표 전부 행 단위 일치(차이 0)**. S4·S5는 첫 실행 새로 고침 오류 뒤 재실행에서 통과.
 - **기준 숫자**(쿼리 결과): S0 총비용 T 35, E 120, R 140, R 지연일 3, T 여유일 1, E 여유일 0(`여유 부족`), 손익분기 E vs R 13.33, T vs E·T vs R은 `교차 없음, 우세안 = OPT-T` / S2 T 지연일 1·여유일 −1(`지연`)·총비용 55, T vs E 85 / S5 E 여유일 0 `여유 부족` / S6 OPT-T `비교 불가`, 지연일·총비용 빈 값 / S4 R 지연일 3.
 - **경계·음성 사례**(S0 사본 수정, 검증기와도 대조): N1(BufferDays 2: 여유일 2 → `여유 부족`, 3 → 배지 없음) 일치, N2(DelayCostPerDay 30 → R 170, 손익분기 13.33 그대로) 일치, N3(T·E 같은 AddCost → 교차 없음, 우세안 OPT-E) 일치, N6(Qty 6, `CoversShortfall=Y`) 일치, N8(ETA = 필요일 당일 → 지연 0·여유 0) 일치, N9(Rejected·Cancelled 제외) 일치, N11(ShipDate+운송일로 ETA 파생) 일치.
-- **검증기와 다른 3건(샘플에 맞춰 고치지 않았다)**:
+- **검증기와 다른 3건(샘플에 맞춰 고치지 않았다, 결정은 아래)**:
   1. N4(부족분 5, Qty 3, ETA 12-12): 쿼리 `미충족 2; 지연`, 검증기 `미충족 N / 지연`. 검증기는 N을 숫자로 바꾸지 않고(문자 그대로 "N") 구분자도 다르다. 계약서에는 `미충족 N`(N = 부족분 − 안 Qty)과 이슈의 `; `뿐이라 쿼리가 맞다고 본다. 구분자는 계약서에 확정 문구가 없다.
-  2. N7(Reschedule의 Status=Shipped): 쿼리는 OptionCompare에 행을 남기고 `OptionTransition`에 Q08로 표시한다(계약서 6.6 "Q08 처리하고 계산은 현재 기록된 상태 그대로 읽음"). 검증기는 8장의 "오류(격리)"로 보아 행을 뺀다(README 해석 10). 6.6과 8장이 같은 사례를 다르게 읽힐 수 있어 정하지 못했다. 오케스트레이터 결정 필요.
+  2. N7(Reschedule의 Status=Shipped): 처음엔 쿼리가 행을 남겼으나(검증기와 다름) 오케스트레이터 결정(Reschedule의 활성 상태는 Selected뿐, 계약서 6.6)에 따라 Shipped·Received Reschedule은 OptionCompare·Breakeven 대상에서 뺐다. 재대조 결과는 아래 "결정 뒤 재실행"에 적는다. Q08 표시는 #10이 하고, `OptionTransition`은 그대로 둔다.
   3. N10(줄이 없는 자재의 긴급안): 쿼리 `CoversShortfall=N`, 검증기 빈 값. 계약서 7장은 Y/N이라 빈 값은 스키마에 맞지 않아 N으로 했다. 계약서에 없는 규칙이다.
 - **전이 검사**: `StatusLog` 12행 중 Proposed → Shipped, Received → Cancelled, Selected → Rejected 3건이 Q08(허용 전이와 같은 상태 기록은 통과). 값 수준으로 Reschedule의 Shipped도 Q08(N7). 허용되지 않는 전이 3종 이상 조건 충족.
 - Excel 프로세스: 실행 뒤 0개.
+
+## 결정 뒤 재실행 (Reschedule Shipped·Received 제외 반영, 중간 기록)
+- 푸시 시점까지 새 쿼리로 통과한 것: 골든 S0, S1, S3(행 단위 차이 0). S2는 주입이 실패(`null 값에서 메서드 호출`, 재시도 필요)해 이전 실행 결과가 남아 있어 통과로 세지 않는다. S4 이후와 경계 사례 N1~N11은 아직 확인하지 못했다. 끝나면 이 절을 갱신한다.
 
 ## 확인하지 못한 것
 - 간헐적 Excel 새로 고침 오류의 원인.
@@ -51,7 +54,7 @@
 - **손익분기**: 두 안의 총비용이 같아지는 하루 지연 손실. 이보다 손실이 크면 지연이 적은 안이 유리하다.
 
 ## 다음
-- 오케스트레이터 결정 필요: ① 배지 구분자(`; ` vs ` / `)와 `미충족 N`의 N 표기 ② Reschedule의 Shipped를 OptionCompare에서 뺄지 ③ 줄 없는 안의 `CoversShortfall` 값.
+- 오케스트레이터 결정(반영함): ① 배지 `미충족 N; 지연` 형식 유지 ② Reschedule의 Shipped·Received는 OptionCompare에서 제외 ③ 줄 없는 자재 `CoversShortfall=N` 유지. 검증기·계약서는 오케스트레이터가 고친다(① ③은 검증기와 계속 다르다).
 - #10이 `OptionTransition`을 `DQ_Issues`로 합친다. #12가 회귀 대사에서 이 두 표를 읽는다.
 
 ## 요약 3줄
