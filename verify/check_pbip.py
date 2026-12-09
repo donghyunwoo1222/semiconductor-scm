@@ -48,7 +48,7 @@ def read(path):
         raw = f.read()
     if raw.startswith(b"\xef\xbb\xbf"):
         raise ValueError("BOM이 있다(UTF-8 BOM 없음이어야 한다)")
-    return raw.decode("utf-8")
+    return raw.decode("utf-8").replace("\r\n", "\n")  # Windows CRLF checkout gives same result
 
 
 def parse_table(text):
