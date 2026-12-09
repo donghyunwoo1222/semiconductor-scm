@@ -25,7 +25,7 @@ let
 
     Src = Excel.CurrentWorkbook(){[Name = TableName]}[Content],
     Names = List.Transform(Spec, (c) => c[N]),
-    Req = List.Transform(List.Select(Spec, (c) => c[R]), (c) => c[N]),
+    Req = List.Transform(List.Select(Spec, (c) => c[R] or (Record.HasFields(c, "Q") and c[Q])), (c) => c[N]),
     Mapped = fn_ApplyMaps(TableName, Src, Names, Req),
     Cells = Table.TransformColumns(Mapped, List.Transform(Spec, (c) => {c[N], (v) => cell(v, c)})),
     WithE = Table.AddColumn(Cells, "_E", (r) => List.RemoveNulls(List.Transform(Spec, (c) => Record.Field(r, c[N])[E]))),

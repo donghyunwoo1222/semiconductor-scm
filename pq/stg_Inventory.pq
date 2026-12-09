@@ -1,9 +1,11 @@
 // 표준 Inventory. (PartID, CenterID)별 최신 SnapshotDate 한 행, 음수 OnHand는 0으로 고치고 NegativeOnHand=Y,
 // stg_Demand에 나온 PartID인데 주창고 행이 없으면 합성 행(IsSynthetic=Y). 다른 센터 행도 남긴다.
+// SnapshotDate > AsOfDate인 행(미래 스냅샷)은 최신 선택에서 뺀다(결정 2, Q07은 DQ_Found가 낸다). 그래서 최신이 없어진 주창고 행은 합성 규칙(0, 기본 스냅샷일)을 따른다.
 let
     PC = Cfg[PrimaryCenter],
     Def = Cfg[DefaultSnapshotDate],
-    Ok = Table.SelectRows(prep_Inventory, (r) => List.IsEmpty(r[_E])),
+    Asof = Cfg[AsOfDate],
+    Ok = Table.SelectRows(prep_Inventory, (r) => List.IsEmpty(r[_E]) and r[SnapshotDate] <= Asof),
     Idx = Table.AddIndexColumn(Ok, "_i", 0, 1, Int64.Type),
     Sorted = Table.Buffer(Table.Sort(Idx, {{"SnapshotDate", Order.Descending}})),
     Latest = Table.Sort(Table.Distinct(Sorted, {"PartID", "CenterID"}), {{"_i", Order.Ascending}}),

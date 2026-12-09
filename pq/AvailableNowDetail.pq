@@ -12,12 +12,10 @@ let
     OnHand = List.Transform(Table.ToRecords(Prim), (i) => mk(i[PartID], "OnHand", i[CenterID], i[OnHandQty], i[SnapshotDate], null)),
     Inb = List.Transform(Table.ToRecords(Table.SelectRows(stg_Inbound, (b) => b[InScope] = "Y" and (b[ReceivedQty] ?? 0) > 0)),
         (b) => mk(b[PartID], "Inbound", b[InboundID], b[ReceivedQty], b[ReceivedDate], why(b[PartID], b[ReceivedDate]))),
-    // 대응안: Received Transfer/Expedite. Q04 위반 이관은 풀에서 제외한다(날짜 사유가 없을 때).
+    // 대응안: Received Transfer/Expedite. Received 이관은 Q04 검사 대상이 아니라 날짜 사유가 없으면 모두 풀에 넣는다(계약서 8장 Q04).
     RecOpt = Table.SelectRows(stg_ResponseOptions, (o) => o[Status] = "Received" and o[OptionType] <> "Reschedule"),
-    Tr = Record.FromList(Table.Column(OptionActive, "TransferableQty"), Table.Column(OptionActive, "OptionID")),
     Opt = List.Transform(Table.ToRecords(RecOpt), (o) =>
-        mk(o[PartID], "Option", o[OptionID], o[Qty], o[ReceivedDate],
-            why(o[PartID], o[ReceivedDate]) ?? (if o[OptionType] = "Transfer" and o[Qty] > Record.Field(Tr, o[OptionID]) then "Q04" else null))),
+        mk(o[PartID], "Option", o[OptionID], o[Qty], o[ReceivedDate], why(o[PartID], o[ReceivedDate]))),
     Ret = List.Transform(Table.ToRecords(Table.SelectRows(stg_Returns, (r) => r[InScope] = "Y")),
         (r) => mk(r[PartID], "Return", r[ReturnID], r[Qty], r[PassedDate], if r[InspectionStatus] <> "Passed" then "NOT_PASSED" else why(r[PartID], r[PassedDate]))),
     T = Table.FromRows(OnHand & Inb & Opt & Ret, Cols)

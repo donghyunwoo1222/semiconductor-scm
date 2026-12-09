@@ -1,6 +1,6 @@
 // Settings 표를 키로 조회해 타입을 바꾼 레코드. 키 누락·중복·값 없음·형식 오류는 전체 실패.
 let
-    S0 = fn_ApplyMaps("Settings", Excel.CurrentWorkbook(){[Name = "Settings"]}[Content], {"Key", "Value", "Note"}, {"Key", "Value"}),
+    S0 = fn_ApplyMaps("Settings", Excel.CurrentWorkbook(){[Name = "Settings"]}[Content], List.Transform(fn_Specs[Settings], (c) => c[N]), List.Transform(List.Select(fn_Specs[Settings], (c) => c[R]), (c) => c[N])),
     S = Table.TransformColumns(S0, {{"Key", (k) => fn_Norm(k, "Text")}}),
     val = (k as text) as any =>
         let rows = Table.SelectRows(S, (r) => r[Key] = k)
