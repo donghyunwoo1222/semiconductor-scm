@@ -72,6 +72,7 @@ foreach ($s in $Cases) {
     if (-not $ok) { [Console]::Error.WriteLine("알 수 없는 상태: $s (가능: $($AllStates -join ', '), ALT-<상태>, seed<N>, dir-<폴더>)"); exit 2 }
 }
 foreach ($s in $Cases) { if ($s -match '^seed(\d+)$' -and -not (Test-Path -LiteralPath (Join-Path $Csv "random\seed$($Matches[1])"))) { [Console]::Error.WriteLine("seed 폴더 없음: $s"); exit 2 } }
+if ($Cases.Count -eq 0) { [Console]::Error.WriteLine("선택한 사례가 0개다(-Schema/-States/-Seeds/-DataDirs 조합 확인). 아무것도 돌리지 않았다."); exit 2 }
 if (-not (Test-Path -LiteralPath $Spec)) { [Console]::Error.WriteLine("검증기 없음: $Spec"); exit 2 }
 if (-not $QueryCsvRoot -and -not (Test-Path -LiteralPath $Wb)) { [Console]::Error.WriteLine("통합문서 없음: $Wb"); exit 2 }
 
@@ -84,6 +85,8 @@ function Clear-Own([string]$state) {
     if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
 }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
+# 이전 실행의 ALT 사본·작업 사본이 남아 있으면 이전 M 코드로 통과할 수 있다. 시작 때 지운다
+foreach ($d in '.alt', '.par') { $x = Join-Path $Out $d; if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x -Recurse -Force } }
 $sumPath = Join-Path $Out 'summary.csv'
 if (Test-Path -LiteralPath $sumPath) { Remove-Item -LiteralPath $sumPath -Force }
 
@@ -91,6 +94,27 @@ function Invoke-Py([string[]]$a) {
     $ErrorActionPreference = 'Continue'   # 파이썬이 stderr에 쓰는 것을 예외로 만들지 않는다(종료 코드로 판정)
     $o = & $Python -I @a 2>&1 | Out-String
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o.Trim() }
+}
+# 파워셸 하위 스크립트(적재·대조·상태 적용)를 시간 제한과 함께 실행. 제한을 넘기면 프로세스 트리를 끊고 Code=-1.
+# shortcut: 시간 초과 때 Excel(COM, 자식 아님)은 남을 수 있다, 끝에 남은 Excel을 직접 확인한다.
+function Invoke-Ps([string[]]$a) {
+    $of = [IO.Path]::GetTempFileName(); $ef = [IO.Path]::GetTempFileName()
+    $q = @('-NoProfile', '-File') + @($a | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+    $p = Start-Process -FilePath 'powershell' -ArgumentList $q -PassThru -WindowStyle Hidden -RedirectStandardOutput $of -RedirectStandardError $ef
+    $null = $p.Handle   # 핸들을 미리 잡아 둬야 리디렉션 사용 시 ExitCode가 빈 값이 되지 않는다(PowerShell 5.1)
+    if (-not $p.WaitForExit($RefreshTimeoutSec * 1000)) {
+        & taskkill /T /F /PID $p.Id 2>&1 | Out-Null
+        $o = "시간 초과(제한 ${RefreshTimeoutSec}초)"; $code = -1
+    }
+    else { $p.WaitForExit(); $code = $p.ExitCode; $o = ([IO.File]::ReadAllText($of) + [IO.File]::ReadAllText($ef)).Trim() }
+    Remove-Item -LiteralPath $of, $ef -Force -ErrorAction SilentlyContinue
+    return [pscustomobject]@{ Code = $code; Out = $o }
+}
+# reg_compare 호출. 종료 코드 2 이상이거나 compare.csv가 없으면 대사가 안 된 것이므로 FAIL 행을 남긴다(1은 불일치 있음: 행으로 들어온다)
+function Invoke-Compare([string]$st, [string[]]$a, [string]$part) {
+    $r = Invoke-Py $a
+    if ($r.Code -ge 2 -or -not (Test-Path -LiteralPath $part)) { Add-Row $st '-' 'compare' 'FAIL' "reg_compare 실패(종료 코드 $($r.Code), compare.csv $(if (Test-Path -LiteralPath $part) { '있음' } else { '없음' })): $($r.Out)"; return }
+    Merge-Compare $part
 }
 function Merge-Compare([string]$part) {
     if (Test-Path -LiteralPath $part) { foreach ($r in (Import-Csv -LiteralPath $part -Encoding UTF8)) { Add-Row $r.State $r.Table $r.Check $r.Result $r.Detail } }
@@ -105,7 +129,7 @@ function Invoke-Refresh([string]$st, [string]$wbp, [string]$sd, [string]$qd) {
     $t0 = Get-Date
     if (-not $p.WaitForExit($RefreshTimeoutSec * 1000)) {
         try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch {}
-        if (Test-Path -LiteralPath $pidFile) { $xp = [int](Get-Content -LiteralPath $pidFile -Raw); Stop-Process -Id $xp -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $pidFile) { $pt = ([string](Get-Content -LiteralPath $pidFile -Raw)).Trim(); if ($pt -match '^\d+$') { Stop-Process -Id ([int]$pt) -Force -ErrorAction SilentlyContinue } }
         Add-Row $st '-' 'refresh' 'FAIL' "새로 고침 시간 초과(제한 ${RefreshTimeoutSec}초). Excel 프로세스를 정리했다"
         return $false
     }
@@ -142,8 +166,7 @@ function Invoke-State([string]$st) {
         $r = Invoke-Py @($Spec, (Join-Path $Csv 'golden\S0'), $ref)
         if ($r.Code -ne 0) { Add-Row $st '-' 'spec-ref' 'FAIL' "S0 검증기 오류(종료 코드 $($r.Code)): $($r.Out)"; return }
         $part = Join-Path $sd 'compare.csv'
-        $r = Invoke-Py @((Join-Path $Here 'reg_compare.py'), '--state', $st, '--query', $spd, '--spec', $ref, '--golden', $Gj, '--golden-state', 'S0', '--label', 'alt-vs-S0-spec', '--left-name', 'ALT', '--right-name', 'S0', '--out', $part)
-        Merge-Compare $part
+        Invoke-Compare $st @((Join-Path $Here 'reg_compare.py'), '--state', $st, '--query', $spd, '--spec', $ref, '--golden', $Gj, '--golden-state', 'S0', '--label', 'alt-vs-S0-spec', '--left-name', 'ALT', '--right-name', 'S0', '--out', $part) $part
         return
     }
 
@@ -162,21 +185,21 @@ function Invoke-State([string]$st) {
     # 2. 입력 적용 + 3. 입력 대조 (Excel 쓰는 경우만)
     if (-not $QueryCsvRoot) {
         if ($isGolden) {
-            & powershell -NoProfile -File (Join-Path $Here 'apply_state.ps1') -Workbook $Wb -State $st -StatesJson $Sj -BaselineCsvDir (Join-Path $Csv 'golden\S0') 2>&1 | Out-Null
-            if ($LASTEXITCODE -ne 0) { Add-Row $st '-' 'apply_state' 'FAIL' "상태 패치 적용 실패(종료 코드 $LASTEXITCODE)"; return }
+            $ap = Invoke-Ps @((Join-Path $Here 'apply_state.ps1'), '-Workbook', $Wb, '-State', $st, '-StatesJson', $Sj, '-BaselineCsvDir', (Join-Path $Csv 'golden\S0'))
+            if ($ap.Code -ne 0) { Add-Row $st '-' 'apply_state' 'FAIL' "상태 패치 적용 실패(종료 코드 $($ap.Code)): $($ap.Out)"; return }
             Add-Row $st '-' 'apply_state' 'PASS' 'S0 복원 후 states.json 패치 적용'
         }
         else {   # 대체 스키마·seed·큰 데이터: 패치 없이 CSV 그대로 적재
-            $lf = @('-NoProfile', '-File', (Join-Path $Here 'load_csv.ps1'), '-Workbook', $wbp, '-CsvDir', $inDir)
+            $lf = @((Join-Path $Here 'load_csv.ps1'), '-Workbook', $wbp, '-CsvDir', $inDir)
             if ($altIn) { $lf += '-Alt' }
-            $lo = & powershell @lf 2>&1 | Out-String
-            if ($LASTEXITCODE -ne 0) { Add-Row $st '-' 'apply_state' 'FAIL' "CSV 적재 실패(종료 코드 $LASTEXITCODE): $($lo.Trim())"; return }
+            $lo = Invoke-Ps $lf
+            if ($lo.Code -ne 0) { Add-Row $st '-' 'apply_state' 'FAIL' "CSV 적재 실패(종료 코드 $($lo.Code)): $($lo.Out)"; return }
             Add-Row $st '-' 'apply_state' 'PASS' $(if ($altIn) { '대체 스키마 CSV 적재(load_csv -Alt, 모든 셀 텍스트, 머리글=원천 열 이름)' } else { 'CSV 적재(load_csv, 패치 없음)' })
         }
-        $ck = @('-NoProfile', '-File', (Join-Path $Here 'check_workbook.ps1'), '-Workbook', $wbp, '-CsvDir', $inDir)
+        $ck = @((Join-Path $Here 'check_workbook.ps1'), '-Workbook', $wbp, '-CsvDir', $inDir)
         if ($altIn) { $ck += '-Alt' }
-        $chk = & powershell @ck 2>&1 | Out-String
-        if ($LASTEXITCODE -ne 0) { Add-Row $st '-' 'input' 'FAIL' "입력 표가 CSV와 다름: $($chk.Trim())"; return }
+        $chk = Invoke-Ps $ck
+        if ($chk.Code -ne 0) { Add-Row $st '-' 'input' 'FAIL' "입력 표가 CSV와 다름(종료 코드 $($chk.Code)): $($chk.Out)"; return }
         Add-Row $st '-' 'input' 'PASS' "입력 표 = $(if ($isGolden) { 'data\csv\golden\<상태>' } else { $inDir }) CSV"
         if (-not (Invoke-Refresh $st $wbp $sd $qd)) { return }
     }
@@ -198,15 +221,14 @@ function Invoke-State([string]$st) {
     $cmp = @((Join-Path $Here 'reg_compare.py'), '--state', $st, '--query', $qd, '--spec', $spd, '--out', $part)
     if ($isGolden -or $isAlt) { $cmp += @('--golden', $Gj) }
     if ($isAlt) { $cmp += @('--golden-state', $goldenState) }
-    [void](Invoke-Py $cmp)
-    Merge-Compare $part
+    Invoke-Compare $st $cmp $part
     # 7. 불변식 3종(계약서 8장 말미)을 쿼리 출력에 직접 검사
     $iv = Invoke-Py @((Join-Path $Here 'check_invariants.py'), $qd)
     Add-Row $st '-' 'invariants' $(if ($iv.Code -eq 0) { 'PASS' } else { 'FAIL' }) (($iv.Out -split "`n" | Select-Object -Last 3) -join ' / ')
 }
 
 if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
-    $xs = @($Cases | Where-Object { $_ -ne 'ALT' }); $n = [Math]::Min($Parallel, [Math]::Max(1, $xs.Count)); $procs = @()
+    $xs = @($Cases | Where-Object { $_ -ne 'ALT' }); $n = [Math]::Min($Parallel, [Math]::Max(1, $xs.Count)); $procs = @(); $groups = @()
     for ($k = 0; $k -lt $n; $k++) {
         $grp = @(); for ($i = $k; $i -lt $xs.Count; $i += $n) { $grp += $xs[$i] }
         $wd = Join-Path $Out ".par\$k"
@@ -216,9 +238,13 @@ if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
         $argv = @('-NoProfile', '-File', ('"{0}"' -f $PSCommandPath), '-States', ($grp -join ','), '-Workbook', ('"{0}"' -f (Join-Path $wd 'wb\SCM_Workbench.xlsx')), '-OutDir', ('"{0}"' -f (Join-Path $wd 'out')),
             '-CsvRoot', ('"{0}"' -f $Csv), '-StatesJson', ('"{0}"' -f $Sj), '-Golden', ('"{0}"' -f $Gj), '-SpecScript', ('"{0}"' -f $Spec), '-RefreshTimeoutSec', $RefreshTimeoutSec, '-MaxRetry', $MaxRetry, '-Python', $Python)
         $mine = @($grp | Where-Object { $DirMap.ContainsKey($_) } | ForEach-Object { $DirMap[$_] }); if ($mine.Count) { $argv += @('-DataDirs', ('"{0}"' -f ($mine -join ','))) }   # 작업자에게는 자기 몫의 폴더만
-        $procs += Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden
+        $procs += Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden; $groups += ,$grp
     }
-    foreach ($p in $procs) { $p.WaitForExit() }
+    # 작업자 한 명 몫 = 사례 수 x 사례당 제한 x 3(적재·새로 고침·대조 여유). 넘기면 끊고, 결과 행이 없는 사례는 아래에서 FAIL
+    for ($k = 0; $k -lt $n; $k++) {
+        $ms = [int][Math]::Min(2000000000, [double]([Math]::Max(1, $groups[$k].Count)) * $RefreshTimeoutSec * 3 * 1000)
+        if (-not $procs[$k].WaitForExit($ms)) { & taskkill /T /F /PID $procs[$k].Id 2>&1 | Out-Null; Add-Row "worker$k" '-' 'runner' 'FAIL' "병렬 작업자 $k 시간 초과($([int]($ms / 1000))초). Excel이 남았을 수 있다" }
+    }
     for ($k = 0; $k -lt $n; $k++) {
         $wo = Join-Path $Out ".par\$k\out"
         if (Test-Path -LiteralPath (Join-Path $wo 'summary.csv')) {
@@ -228,7 +254,14 @@ if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
         else { Add-Row "worker$k" '-' 'runner' 'FAIL' "병렬 작업자 $k 의 summary.csv 없음(종료 코드 $($procs[$k].ExitCode))" }
     }
     if ($Cases -contains 'ALT') { try { Invoke-State 'ALT' } catch { Add-Row 'ALT' '-' 'runner' 'FAIL' "실행기 예외: $($_.Exception.Message)" } }
-    $Cases = @($Cases | Where-Object { $_ -in @($rows | ForEach-Object State) })
+    # 요약에 행이 없는 사례는 조용히 빠지면 안 된다. 작업자가 비정상 종료했는데 FAIL 행이 없어도 FAIL
+    for ($k = 0; $k -lt $n; $k++) {
+        $have = @($rows | ForEach-Object State)
+        foreach ($c in $groups[$k]) { if ($c -notin $have) { Add-Row $c '-' 'runner' 'FAIL' "병렬 작업자 $k 가 이 사례의 결과 행을 내지 않았다(종료 코드 $($procs[$k].ExitCode))" } }
+        $mineFail = @($rows | Where-Object { $_.Result -eq 'FAIL' -and ($_.State -in $groups[$k] -or $_.State -eq "worker$k") }).Count
+        if ($procs[$k].HasExited -and $procs[$k].ExitCode -ne 0 -and $mineFail -eq 0) { Add-Row "worker$k" '-' 'runner' 'FAIL' "병렬 작업자 $k 종료 코드 $($procs[$k].ExitCode)인데 FAIL 행이 없다" }
+    }
+    $Cases = @(@($Cases) + @($rows | ForEach-Object State | Where-Object { $_ -like 'worker*' }) | Select-Object -Unique)
 }
 else {
 foreach ($st in $Cases) {

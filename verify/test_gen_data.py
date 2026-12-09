@@ -416,6 +416,8 @@ class FileToSpecCalc(unittest.TestCase):
                 self.assertEqual(len(q5), 1, "seed%d" % s)
                 a = [r for r in out_rows(o, "Allocation") if r["SupplyID"] == "OPT-05"]
                 self.assertEqual([r["AllocQty"] for r in a], ["2"], "seed%d" % s)
+                with open(os.path.join(d, "ResponseOptions.csv"), encoding="utf-8", newline="") as f:
+                    self.assertEqual([r["Qty"] for r in csv.DictReader(f) if r["OptionID"] == "OPT-05"], ["5"], "seed%d" % s)
 
 
 class CheckRejects(unittest.TestCase):

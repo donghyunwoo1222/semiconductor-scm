@@ -199,10 +199,10 @@ def build_random(seed):
     short = rng.randint(2, 8)  # 부족분 >= 2 이어야 sh-1 >= 1
     onhand_p3 = next(int(r["OnHandQty"]) for r in inv if r["PartID"] == p3 and r["CenterID"] == PRIMARY)
     # EV-03/p3 부족분을 2로 고정(#13): 선택된 Expedite OPT-05(수량 5)가 부족분을 넘겨 "활성 안 초과 충족"(Q05, 배정 min)이 생긴다.
-    # randint는 값을 쓰지 않아도 호출해 난수열(다른 값)을 그대로 둔다.
-    dem = [("EV-01", p1, onhand_p1 + short, nd0), ("EV-02", p2, rng.randint(1, 15), nd0),
-           ("EV-03", p3, rng.randint(1, 15) and onhand_p3 + 2, nd3), ("EV-04", p4, rng.randint(1, 15), nd4),
-           ("EV-03", x1, rng.randint(1, 15), nd3), ("EV-04", x2, rng.randint(1, 15), nd4)]
+    q2, _unused, q4, qx1, qx2 = [rng.randint(1, 15) for _ in range(5)]   # EV-03 값(_unused)은 안 쓰지만 뽑아서 이후 난수열을 그대로 둔다
+    dem = [("EV-01", p1, onhand_p1 + short, nd0), ("EV-02", p2, q2, nd0),
+           ("EV-03", p3, onhand_p3 + 2, nd3), ("EV-04", p4, q4, nd4),
+           ("EV-03", x1, qx1, nd3), ("EV-04", x2, qx2, nd4)]
     t["Demand"] = [{"DemandID": "D-%02d" % (i + 1), "EventID": e, "PartID": p, "Qty": str(q),
                     "NeedDate": n, "IsRequired": "Y"} for i, (e, p, q, n) in enumerate(dem)]
     ib = []

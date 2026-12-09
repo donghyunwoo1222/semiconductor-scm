@@ -27,10 +27,14 @@
 - 음성 사례 5개 모두 기대대로(n2는 재실행에서 확인).
 - M4: seed 1·5에서 CAUGHT.
 - 성능: n300·n1000 1800초 초과, n600 미측정.
-- 단위 시험: test_gen_data 33개, test_spec_calc, test_classify_diffs, test_check_invariants OK.
+- 단위 시험: test_spec_calc 94, test_gen_data 33, test_reg_compare 13, test_check_invariants 9, test_classify_diffs 7, test_neg_cases 3, test_run_regression 9 모두 OK.
+
+## ECC 검토 후속
+검토 10건(+낮음 항목)을 재현 후 수정했다. 자세한 표는 `docs/portability.md` 11장. 핵심: 실행기가 하위 도구의 종료 코드를 버리거나 빈 값으로 읽으면 "통과"가 거짓이 된다. 고친 뒤 전체 회귀를 다시 돌려 골든·ALT 20/20, seed는 A1·A2 외 차이 0(새로 고침 30회, 212~276초, 오류 0).
 
 ## 배운 점
 - 골든이 놓치는 변이는 경계를 가진 무작위 데이터로 잡힌다.
+- PowerShell 5.1에서 Start-Process 출력 리디렉션을 쓰면 ExitCode가 비므로 `$p.Handle`을 먼저 잡는다. 시험이 없던 경로(정상 경로)에서 결함이 나왔다.
 - 도구가 "성공"이라고 말해도 이전 결과가 남은 것일 수 있다. 시험 전에 결과를 비워야 한다.
 
 ## 업무 지식

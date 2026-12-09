@@ -84,7 +84,7 @@ def main(argv=None):
     for label, i, s in cases:
         c = coverage(i, s)
         print(label.ljust(7) + " " + " ".join(("O" if c[n] else "-").ljust(6) for n in names))
-        bad += not all(c[n] for n in names[:5])
+        bad += not all(c[n] for n in names)   # M4가능 포함: 최솟값=평균인 seed만 있으면 M4 재시험이 무의미하다
     print("경계 누락 seed 수: %d / %d" % (bad, len(cases)))
     return 1 if bad else 0
 

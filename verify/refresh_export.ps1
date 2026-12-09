@@ -41,7 +41,9 @@ try {
     foreach ($ws in @($wb.Worksheets | ForEach-Object { $_ })) { foreach ($lo in @($ws.ListObjects | ForEach-Object { $_ })) { try { $lo.QueryTable.BackgroundQuery = $false } catch {} } }
 
     # 이전 결과 비우기(위 설명). 표 안의 빈 행은 내보내기에서 건너뛴다
-    foreach ($n in $Tables) { try { $b = $wb.Worksheets.Item($n).ListObjects.Item(1).DataBodyRange; if ($b) { [void]$b.ClearContents() } } catch {} }
+    $clearFail = @()
+    foreach ($n in $Tables) { try { $b = $wb.Worksheets.Item($n).ListObjects.Item(1).DataBodyRange; if ($b) { [void]$b.ClearContents() } } catch { $clearFail += "$n($($_.Exception.Message -replace '\s+', ' '))" } }
+    if ($clearFail.Count) { throw "결과 표 비우기 실패(이전 결과가 남아 성공처럼 보일 수 있다): $($clearFail -join '; ')" }
 
     # RefreshAll. 0x80040E4E는 다시 시도한다(이월 항목: 간헐 오류 원인은 확인하지 못했고 재시도로만 처리한다).
     while ($true) {

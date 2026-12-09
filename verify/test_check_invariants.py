@@ -47,6 +47,34 @@ class T(unittest.TestCase):
     def test_inv3_conservation(self):
         self.assertTrue(any(x.startswith("③") for x in self.run_case(residual="2")))
 
+    def test_empty_tables_are_input_error(self):
+        for name, cols in (("LineStatus", LINE), ("ResidualSupply", RES)):
+            with tempfile.TemporaryDirectory() as folder:
+                make(folder)
+                write(folder, name, cols, [])
+                self.assertEqual(ci.main([folder]), 2, name)
+
+    def test_duplicate_supply_key_is_violation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            make(folder)
+            write(folder, "ResidualSupply", RES, [["Stock", "P", "P", "8", "5", "3"], ["Stock", "P", "P", "5", "5", "0"]])
+            self.assertTrue(any("두 번" in x for x in ci.violations(folder)))
+            self.assertEqual(ci.main([folder]), 1)
+
+    def test_negative_alloc_is_violation(self):
+        v = self.run_case(alloc_qty="-1", allocated="-1", total="8", residual="9")
+        self.assertTrue(any("음수" in x for x in v), v)
+
+    def test_bad_columns_and_values_are_input_error_not_violation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            make(folder)
+            write(folder, "LineStatus", [c for c in LINE if c != "OnTimeQty"], [["D-1", "E", "P", "6", "2026-12-10", "2", "0", "", "", "정상", "N"]])
+            self.assertEqual(ci.main([folder]), 2)
+        with tempfile.TemporaryDirectory() as folder:
+            make(folder)
+            write(folder, "Allocation", ALLOC, [["P", "D-1", "E", "1", "Stock", "P", "", "", "Y"]])
+            self.assertEqual(ci.main([folder]), 2)
+
     def test_missing_file(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(ci.main([folder]), 2)

@@ -87,13 +87,13 @@ def judge(run_out, base_spec):
         if name == "n1a_unmapped_event":
             c = extra_q == {("Q08", "EV-X")} and not extra_b and not other and not line_diff
         elif name == "n1b_unmapped_return":
-            d03 = next(r for r in q["LineStatus"] if r["DemandID"] == "D-03")
-            c = extra_q == {("Q08", "RET-001")} and not extra_b and not other and d03["DataIncomplete"] == "Y" \
+            d03 = next((r for r in q["LineStatus"] if r["DemandID"] == "D-03"), None)  # 없으면 기대 불충족(예외로 죽지 않는다)
+            c = d03 is not None and extra_q == {("Q08", "RET-001")} and not extra_b and not other and d03["DataIncomplete"] == "Y" \
                 and len(line_diff) == 1 and "DataIncomplete" in line_diff[0]
         elif name == "n3_center_ws":
             c = not extra_q and not extra_b and not other and not line_diff
         else:  # n4
-            c = ("Q08", "D-01") in dq(q["DQ_Issues"])
+            c = extra_q == {("Q08", "D-01")} and not extra_b  # Q08이 정확히 이것 하나만 늘고 줄어든 것은 없다
         why.append("기대 충족" if c else "기대와 다름: DQ 추가 %s 감소 %s 다른 표 %s 줄 차이 %s" % (sorted(extra_q), sorted(extra_b), other, line_diff[:2]))
         res.append((name, ok and c, "; ".join(why)))
     return res
