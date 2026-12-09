@@ -1,0 +1,233 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t1_events",
+  "position": {
+    "x": 780,
+    "y": 194,
+    "z": 9,
+    "width": 480,
+    "height": 300,
+    "tabOrder": 9
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EventStatus"
+                    }
+                  },
+                  "Property": "EventID"
+                }
+              },
+              "queryRef": "EventStatus.EventID",
+              "nativeQueryRef": "EventID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EventStatus"
+                    }
+                  },
+                  "Property": "ReadinessCurrent"
+                }
+              },
+              "queryRef": "EventStatus.ReadinessCurrent",
+              "nativeQueryRef": "ReadinessCurrent"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EventStatus"
+                    }
+                  },
+                  "Property": "ReadinessOnTime"
+                }
+              },
+              "queryRef": "EventStatus.ReadinessOnTime",
+              "nativeQueryRef": "ReadinessOnTime"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EventStatus"
+                    }
+                  },
+                  "Property": "EventStatus"
+                }
+              },
+              "queryRef": "EventStatus.EventStatus",
+              "nativeQueryRef": "EventStatus"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "values": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Conditional": {
+                      "Cases": [
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "EventStatus"
+                                    }
+                                  },
+                                  "Property": "EventStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'위험'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#F2B8B5'"
+                            }
+                          }
+                        },
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "EventStatus"
+                                    }
+                                  },
+                                  "Property": "EventStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'확인 필요'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#F8DFA0'"
+                            }
+                          }
+                        },
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "EventStatus"
+                                    }
+                                  },
+                                  "Property": "EventStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'비필수 부족'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#FBEFC4'"
+                            }
+                          }
+                        },
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "EventStatus"
+                                    }
+                                  },
+                                  "Property": "EventStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'정상'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#CDE7D2'"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "EventStatus.EventStatus"
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'EventStatus [계산]'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

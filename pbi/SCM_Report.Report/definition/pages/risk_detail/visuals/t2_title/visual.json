@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t2_title",
+  "position": {
+    "x": 20,
+    "y": 10,
+    "z": 0,
+    "width": 1240,
+    "height": 56,
+    "tabOrder": 0
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "위험 상세 [Excel 결과 표 읽기 전용]"
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "이 보고서는 Excel 결과 표를 읽기만 한다(계산은 Excel Power Query). 파란 라벨 = Excel 계산값, 주황 라벨 = 가정값. 비용 단위 만원(가상 가정, DelayCostPerDay=20은 가정값)."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,79 @@
+table Kpi
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000007
+
+	/// 현재 확보율(줄 합). CurrentQty 합 / Qty 합. 분모 0이면 빈 값.
+	measure FillCurrent = DIVIDE(SUM(LineStatus[CurrentQty]), SUM(LineStatus[Qty]))
+		formatString: 0.00%
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000001
+
+	/// 필요일까지 확보 전망. OnTimeQty 합 / Qty 합.
+	measure FillOnTime = DIVIDE(SUM(LineStatus[OnTimeQty]), SUM(LineStatus[Qty]))
+		formatString: 0.00%
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000002
+
+	/// 이벤트 준비율. Excel이 계산한 값을 읽기만 한다. 이벤트 하나 선택 전제.
+	measure ReadinessCurrent = MIN(EventStatus[ReadinessCurrent])
+		formatString: 0.00%
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000003
+
+	/// 이벤트 확보 전망. Excel이 계산한 값을 읽기만 한다. 이벤트 하나 선택 전제.
+	measure ReadinessOnTime = MIN(EventStatus[ReadinessOnTime])
+		formatString: 0.00%
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000004
+
+	/// Kpi 표의 KpiFillCurrent 행 값. 자재 하나 선택이면 그 자재, 아니면 ALL.
+	measure KpiFillCurrent =
+			VAR _p = CALCULATE(SELECTEDVALUE(LineStatus[PartID], "ALL"), REMOVEFILTERS(EventStatus))
+			RETURN CALCULATE(MAX(Kpi[Value]), Kpi[Metric] = "KpiFillCurrent", Kpi[Scope] = _p)
+		formatString: 0.00%
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000005
+
+	/// Kpi 표의 KpiInventoryAccuracy 행 값. 자재 하나 선택이면 그 자재, 아니면 ALL.
+	measure KpiInventoryAccuracy =
+			VAR _p = CALCULATE(SELECTEDVALUE(LineStatus[PartID], "ALL"), REMOVEFILTERS(EventStatus))
+			RETURN CALCULATE(MAX(Kpi[Value]), Kpi[Metric] = "KpiInventoryAccuracy", Kpi[Scope] = _p)
+		formatString: 0.00%
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000006
+
+	/// 잔여 공급 = 공급 수량 - 배정 수량(Excel 값 합).
+	measure ResidualQty = SUM(ResidualSupply[ResidualQty])
+		formatString: 0
+		displayFolder: 측정값
+		lineageTag: 6f1d7a10-0002-4000-8000-000000000007
+
+	column Metric
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000700
+		summarizeBy: none
+		sourceColumn: Metric
+
+	column Scope
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000701
+		summarizeBy: none
+		sourceColumn: Scope
+
+	column Value
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000702
+		summarizeBy: none
+		sourceColumn: Value
+
+	partition Kpi = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="Kpi", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"Metric", type text}, {"Scope", type text}, {"Value", type nullable number}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

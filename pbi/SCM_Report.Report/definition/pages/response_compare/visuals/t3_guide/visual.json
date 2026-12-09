@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t3_guide",
+  "position": {
+    "x": 20,
+    "y": 554,
+    "z": 3,
+    "width": 1240,
+    "height": 80,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "[가정] DelayCostPerDay = 20 만원/일(가상 가정), 지연일은 준비 간격이 유지된다는 가정. 계산 결과와 구분해 읽는다."
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "카드 대신 표로 보인 이유: Breakeven은 옵션 쌍마다 한 행이라 합산 카드가 오해를 부른다."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t3_be",
+  "position": {
+    "x": 20,
+    "y": 344,
+    "z": 2,
+    "width": 1240,
+    "height": 200,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Breakeven"
+                    }
+                  },
+                  "Property": "OptionLow"
+                }
+              },
+              "queryRef": "Breakeven.OptionLow",
+              "nativeQueryRef": "OptionLow"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Breakeven"
+                    }
+                  },
+                  "Property": "OptionHigh"
+                }
+              },
+              "queryRef": "Breakeven.OptionHigh",
+              "nativeQueryRef": "OptionHigh"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Breakeven"
+                    }
+                  },
+                  "Property": "PerDay"
+                }
+              },
+              "queryRef": "Breakeven.PerDay",
+              "nativeQueryRef": "PerDay",
+              "displayName": "PerDay (만원/일)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Breakeven"
+                    }
+                  },
+                  "Property": "Note"
+                }
+              },
+              "queryRef": "Breakeven.Note",
+              "nativeQueryRef": "Note"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Breakeven [계산] 손익분기 PerDay (만원/일, 교차 없음이면 PerDay 빈 칸 + Note에 그대로)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

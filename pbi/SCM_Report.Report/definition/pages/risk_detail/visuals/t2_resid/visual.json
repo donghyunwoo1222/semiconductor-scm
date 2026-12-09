@@ -1,0 +1,130 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t2_resid",
+  "position": {
+    "x": 750,
+    "y": 304,
+    "z": 5,
+    "width": 510,
+    "height": 260,
+    "tabOrder": 5
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ResidualSupply"
+                    }
+                  },
+                  "Property": "SupplyType"
+                }
+              },
+              "queryRef": "ResidualSupply.SupplyType",
+              "nativeQueryRef": "SupplyType"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ResidualSupply"
+                    }
+                  },
+                  "Property": "SupplyID"
+                }
+              },
+              "queryRef": "ResidualSupply.SupplyID",
+              "nativeQueryRef": "SupplyID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ResidualSupply"
+                    }
+                  },
+                  "Property": "PartID"
+                }
+              },
+              "queryRef": "ResidualSupply.PartID",
+              "nativeQueryRef": "PartID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ResidualSupply"
+                    }
+                  },
+                  "Property": "TotalQty"
+                }
+              },
+              "queryRef": "ResidualSupply.TotalQty",
+              "nativeQueryRef": "TotalQty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ResidualSupply"
+                    }
+                  },
+                  "Property": "AllocatedQty"
+                }
+              },
+              "queryRef": "ResidualSupply.AllocatedQty",
+              "nativeQueryRef": "AllocatedQty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "ResidualSupply"
+                    }
+                  },
+                  "Property": "ResidualQty"
+                }
+              },
+              "queryRef": "ResidualSupply.ResidualQty",
+              "nativeQueryRef": "ResidualQty"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'ResidualSupply [계산] 잔여 공급'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

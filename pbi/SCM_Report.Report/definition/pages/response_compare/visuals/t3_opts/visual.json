@@ -1,0 +1,188 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t3_opts",
+  "position": {
+    "x": 20,
+    "y": 74,
+    "z": 1,
+    "width": 1240,
+    "height": 260,
+    "tabOrder": 1
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "OptionID"
+                }
+              },
+              "queryRef": "OptionCompare.OptionID",
+              "nativeQueryRef": "OptionID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "EventID"
+                }
+              },
+              "queryRef": "OptionCompare.EventID",
+              "nativeQueryRef": "EventID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "PartID"
+                }
+              },
+              "queryRef": "OptionCompare.PartID",
+              "nativeQueryRef": "PartID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "OptionType"
+                }
+              },
+              "queryRef": "OptionCompare.OptionType",
+              "nativeQueryRef": "OptionType"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "CoversShortfall"
+                }
+              },
+              "queryRef": "OptionCompare.CoversShortfall",
+              "nativeQueryRef": "CoversShortfall"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "DelayDays"
+                }
+              },
+              "queryRef": "OptionCompare.DelayDays",
+              "nativeQueryRef": "DelayDays"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "MarginDays"
+                }
+              },
+              "queryRef": "OptionCompare.MarginDays",
+              "nativeQueryRef": "MarginDays"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "AddCost"
+                }
+              },
+              "queryRef": "OptionCompare.AddCost",
+              "nativeQueryRef": "AddCost",
+              "displayName": "AddCost (만원)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "TotalCost"
+                }
+              },
+              "queryRef": "OptionCompare.TotalCost",
+              "nativeQueryRef": "TotalCost",
+              "displayName": "TotalCost (만원)"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "OptionCompare"
+                    }
+                  },
+                  "Property": "Badge"
+                }
+              },
+              "queryRef": "OptionCompare.Badge",
+              "nativeQueryRef": "Badge"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'OptionCompare [계산] 비용 단위 만원(가상 가정) · Badge: 미충족 / 비교 불가 / 지연 / 여유 부족'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

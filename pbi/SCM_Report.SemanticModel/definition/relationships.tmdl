@@ -1,0 +1,11 @@
+relationship 6f1d7a10-0004-4000-8000-000000000001
+	fromColumn: LineStatus.EventID
+	toColumn: EventStatus.EventID
+
+relationship 6f1d7a10-0004-4000-8000-000000000002
+	fromColumn: Allocation.DemandID
+	toColumn: LineStatus.DemandID
+
+relationship 6f1d7a10-0004-4000-8000-000000000003
+	fromColumn: OptionCompare.EventID
+	toColumn: EventStatus.EventID

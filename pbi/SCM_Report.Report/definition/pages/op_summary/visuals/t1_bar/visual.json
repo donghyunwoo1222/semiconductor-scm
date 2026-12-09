@@ -1,0 +1,94 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t1_bar",
+  "position": {
+    "x": 240,
+    "y": 194,
+    "z": 8,
+    "width": 520,
+    "height": 300,
+    "tabOrder": 8
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EventStatus"
+                    }
+                  },
+                  "Property": "EventID"
+                }
+              },
+              "queryRef": "EventStatus.EventID",
+              "nativeQueryRef": "EventID"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Kpi"
+                    }
+                  },
+                  "Property": "ReadinessCurrent"
+                }
+              },
+              "queryRef": "Kpi.ReadinessCurrent",
+              "nativeQueryRef": "ReadinessCurrent",
+              "displayName": "ReadinessCurrent 준비율"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Kpi"
+                    }
+                  },
+                  "Property": "ReadinessOnTime"
+                }
+              },
+              "queryRef": "Kpi.ReadinessOnTime",
+              "nativeQueryRef": "ReadinessOnTime",
+              "displayName": "ReadinessOnTime 확보 전망"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'이벤트별 준비율 [계산]'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
