@@ -1,0 +1,122 @@
+{
+ "S0": [],
+ "S1": [
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "Status",
+   "Selected"
+  ]
+ ],
+ "S2": [
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "Status",
+   "Selected"
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "ETA",
+   "2026-12-12"
+  ]
+ ],
+ "S3": [
+  [
+   "Settings",
+   "AsOfDate",
+   "Value",
+   "2026-12-12"
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "Status",
+   "Received"
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "ETA",
+   "2026-12-12"
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "ReceivedDate",
+   "2026-12-12"
+  ]
+ ],
+ "S4": [
+  [
+   "ResponseOptions",
+   "OPT-R",
+   "Status",
+   "Selected"
+  ]
+ ],
+ "S5": [
+  [
+   "ResponseOptions",
+   "OPT-E",
+   "Status",
+   "Selected"
+  ]
+ ],
+ "S6": [
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "Status",
+   "Selected"
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "ETA",
+   ""
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "ShipDate",
+   ""
+  ]
+ ],
+ "S7a": [],
+ "S7b": [
+  [
+   "Settings",
+   "AsOfDate",
+   "Value",
+   "2026-12-08"
+  ],
+  [
+   "Returns",
+   "RET-001",
+   "InspectionStatus",
+   "Passed"
+  ],
+  [
+   "Returns",
+   "RET-001",
+   "PassedDate",
+   "2026-12-08"
+  ]
+ ],
+ "S8": [
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "Status",
+   "Selected"
+  ],
+  [
+   "ResponseOptions",
+   "OPT-T",
+   "Qty",
+   "6"
+  ]
+ ]
+}
