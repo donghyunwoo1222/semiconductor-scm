@@ -13,6 +13,7 @@
  6. python -I verify\reg_compare.py : 쿼리 CSV <-> 검증기 CSV, 쿼리 CSV <-> golden.json 대사(정규화 없이 문자열 그대로, 숫자 열만 반올림 허용).
 ALT: data\csv\alt(ColumnMap/ValueMap 대체 스키마)를 검증기에 넣어 S0 검증기 출력과 같은지, 골든 S0 기대값과 같은지 본다(Excel 안 씀. 대체 스키마를 통합문서로 돌리는 것은 #13).
 출력: OutDir\summary.csv (State, Table, Check, Result, Detail), 콘솔 요약 표. 종료 코드: 전부 통과 0, 하나라도 실패 1.
+-Parallel N : (1~4, 기본 1) 작업 사본 통합문서를 N개(<OutDir>\.par\<k>\wb\) 따로 만들어 상태를 나눠 동시에 돌리고 상태 폴더·요약을 한곳으로 합친다. 같은 xlsx를 두 프로세스가 저장하지 않는다. ALT는 부모가 돌린다.
 -QueryCsvRoot <폴더> : Excel 대신 이미 내보낸 <폴더>\<상태>\query\*.csv를 쓴다(검증기 쪽 변이 시험용. 이 옵션을 쓰면 Refresh 행이 "재사용"으로 표시된다).
 -SpecScript <경로> : 다른 검증기 스크립트를 쓴다(변이 시험용). 기본 verify\spec_calc.py.
 Excel은 숨김이고 키 입력은 쓰지 않는다. 작업 사본(-Workbook)에만 쓰고, 끝나면 우리가 띄운 Excel만 정리한다.
@@ -28,6 +29,7 @@ param(
     [string]$QueryCsvRoot,
     [int]$RefreshTimeoutSec = 900,
     [int]$MaxRetry = 3,
+    [ValidateRange(1, 4)][int]$Parallel = 1,
     [string]$Python = 'python'
 )
 $ErrorActionPreference = 'Stop'
@@ -56,6 +58,7 @@ $sumPath = Join-Path $Out 'summary.csv'
 if (Test-Path -LiteralPath $sumPath) { Remove-Item -LiteralPath $sumPath -Force }
 
 function Invoke-Py([string[]]$a) {
+    $ErrorActionPreference = 'Continue'   # 파이썬이 stderr에 쓰는 것을 예외로 만들지 않는다(종료 코드로 판정)
     $o = & $Python -I @a 2>&1 | Out-String
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o.Trim() }
 }
@@ -132,12 +135,39 @@ function Invoke-State([string]$st) {
     Merge-Compare $part
 }
 
+if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
+    $xs = @($States | Where-Object { $_ -ne 'ALT' }); $n = [Math]::Min($Parallel, [Math]::Max(1, $xs.Count)); $procs = @()
+    for ($k = 0; $k -lt $n; $k++) {
+        $grp = @(); for ($i = $k; $i -lt $xs.Count; $i += $n) { $grp += $xs[$i] }
+        $wd = Join-Path $Out ".par\$k"
+        if (Test-Path -LiteralPath $wd) { Remove-Item -LiteralPath $wd -Recurse -Force }
+        New-Item -ItemType Directory -Force -Path (Join-Path $wd 'wb') | Out-Null
+        Copy-Item -LiteralPath $Wb -Destination (Join-Path $wd 'wb\SCM_Workbench.xlsx')
+        $argv = @('-NoProfile', '-File', ('"{0}"' -f $PSCommandPath), '-States', ($grp -join ','), '-Workbook', ('"{0}"' -f (Join-Path $wd 'wb\SCM_Workbench.xlsx')), '-OutDir', ('"{0}"' -f (Join-Path $wd 'out')),
+            '-CsvRoot', ('"{0}"' -f $Csv), '-StatesJson', ('"{0}"' -f $Sj), '-Golden', ('"{0}"' -f $Gj), '-SpecScript', ('"{0}"' -f $Spec), '-RefreshTimeoutSec', $RefreshTimeoutSec, '-MaxRetry', $MaxRetry, '-Python', $Python)
+        $procs += Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden
+    }
+    foreach ($p in $procs) { $p.WaitForExit() }
+    for ($k = 0; $k -lt $n; $k++) {
+        $wo = Join-Path $Out ".par\$k\out"
+        if (Test-Path -LiteralPath (Join-Path $wo 'summary.csv')) {
+            foreach ($r in (Import-Csv -LiteralPath (Join-Path $wo 'summary.csv') -Encoding UTF8)) { Add-Row $r.State $r.Table $r.Check $r.Result $r.Detail }
+            foreach ($d in (Get-ChildItem -LiteralPath $wo -Directory)) { Clear-Own $d.Name; Move-Item -LiteralPath $d.FullName -Destination (Join-Path $Out $d.Name) }
+        }
+        else { Add-Row "worker$k" '-' 'runner' 'FAIL' "병렬 작업자 $k 의 summary.csv 없음(종료 코드 $($procs[$k].ExitCode))" }
+    }
+    if ($States -contains 'ALT') { try { Invoke-State 'ALT' } catch { Add-Row 'ALT' '-' 'runner' 'FAIL' "실행기 예외: $($_.Exception.Message)" } }
+    $States = @($States | Where-Object { $rows | Where-Object State -eq $_ } | Select-Object -Unique)
+    $States = @($AllStates | Where-Object { $_ -in @($rows | ForEach-Object State) -and ($_ -in $xs -or $_ -eq 'ALT') })
+}
+else {
 foreach ($st in $States) {
     $t0 = Get-Date
     try { Invoke-State $st }
     catch { Add-Row $st '-' 'runner' 'FAIL' "실행기 예외: $($_.Exception.Message)" }
     $bad = @($rows | Where-Object { $_.State -eq $st -and $_.Result -eq 'FAIL' }).Count
     Write-Host ("{0,-4} {1} ({2}초)" -f $st, $(if ($bad) { "FAIL x$bad" } else { 'PASS' }), [int]((Get-Date) - $t0).TotalSeconds)
+}
 }
 
 # summary.csv
@@ -147,7 +177,7 @@ foreach ($r in $rows) { $lines += (($r.State, $r.Table, $r.Check, $r.Result, $r.
 
 # 콘솔 요약: 상태 x (단계, 결과 표 8개). 표 칸은 검증기 대사와 골든 대사가 모두 통과면 P, 하나라도 실패면 F, 대사 없음 -
 function Cell($st, $chk) { $x = @($rows | Where-Object { $_.State -eq $st -and $_.Check -eq $chk }); if ($x.Count -eq 0) { '-' } elseif (@($x | Where-Object Result -eq 'FAIL').Count) { 'FAIL' } else { 'PASS' } }
-$sum = foreach ($st in $States) {
+$sum = @(foreach ($st in $States) {
     $o = [ordered]@{ State = $st; Apply = (Cell $st 'apply_state'); Input = (Cell $st 'input'); Refresh = (Cell $st 'refresh'); Spec = (Cell $st 'spec') }
     foreach ($t in $Tables) {
         $x = @($rows | Where-Object { $_.State -eq $st -and $_.Table -eq $t -and $_.Result -ne 'N/A' })
@@ -156,9 +186,12 @@ $sum = foreach ($st in $States) {
     $stBad = @($rows | Where-Object { $_.State -eq $st -and $_.Result -eq 'FAIL' }).Count
     $o['Result'] = if ($stBad) { 'FAIL' } else { 'PASS' }
     [pscustomobject]$o
-}
+})
 Write-Host ''
-$sum | Format-Table -AutoSize | Out-String -Width 200 | Write-Host
+# Format-Table은 콘솔 폭에서 잘리므로 직접 맞춘다
+$names = @($sum[0].PSObject.Properties.Name)
+Write-Host (($names | ForEach-Object { $_.PadRight(7) }) -join ' ')
+foreach ($row in $sum) { Write-Host (($names | ForEach-Object { ([string]$row.$_).PadRight(7) }) -join ' ') }
 $failRows = @($rows | Where-Object Result -eq 'FAIL')
 $nPass = @($sum | Where-Object Result -eq 'PASS').Count
 Write-Host ("상태 통과 {0}/{1}  실패 행 {2}  요약 파일: {3}" -f $nPass, $sum.Count, $failRows.Count, $sumPath)

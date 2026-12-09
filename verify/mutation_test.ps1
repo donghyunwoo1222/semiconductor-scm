@@ -35,6 +35,7 @@ $All = @(
     @{ Id = 'V2'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'margin <= S["BufferDays"]'; Replace = 'margin < S["BufferDays"]'; States = @('S5'); Desc = '검증기: 여유 부족 임계 <= 를 < 로' },
     @{ Id = 'V3'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'lines.sort(key=lambda l: (l["Need"], '; Replace = 'lines.sort(key=lambda l: (-l["Need"].toordinal(), '; States = @('S0'); Desc = '검증기: 수요 정렬 첫 키를 내림차순으로' }
 )
+$Mutants = @($Mutants | ForEach-Object { $_ -split ',' } | Where-Object { $_ })   # -File로 부르면 M1,M2가 한 문자열로 온다
 if ($Mutants) { $All = @($All | Where-Object { $Mutants -contains $_.Id }) }
 
 function Snapshot { $h = @{}; foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $Repo 'pq') -Filter *.pq) + (Get-Item -LiteralPath (Join-Path $Repo 'verify\spec_calc.py'))) { $h[$f.FullName] = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash }; $h }
@@ -62,12 +63,12 @@ foreach ($m in $All) {
             Copy-Item -LiteralPath $Wb -Destination $wbCopy
             & powershell -NoProfile -File (Join-Path $PSScriptRoot 'inject_queries.ps1') -Workbook $wbCopy -PqDir $pqDir | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "변이 쿼리 주입 실패(inject_queries.ps1 종료 코드 $LASTEXITCODE)" }
-            & powershell -NoProfile -File (Join-Path $PSScriptRoot 'run_regression.ps1') -States $m.States -Workbook $wbCopy -OutDir $ro -RefreshTimeoutSec $RefreshTimeoutSec | Out-Null
+            & powershell -NoProfile -File (Join-Path $PSScriptRoot 'run_regression.ps1') -States ($m.States -join ',') -Workbook $wbCopy -OutDir $ro -RefreshTimeoutSec $RefreshTimeoutSec | Out-Null
         }
         else {
             $specCopy = Join-Path $dir $m.File
             [IO.File]::WriteAllText($specCopy, $mut, $utf8)
-            & powershell -NoProfile -File (Join-Path $PSScriptRoot 'run_regression.ps1') -States $m.States -SpecScript $specCopy -QueryCsvRoot $Base -OutDir $ro | Out-Null
+            & powershell -NoProfile -File (Join-Path $PSScriptRoot 'run_regression.ps1') -States ($m.States -join ',') -SpecScript $specCopy -QueryCsvRoot $Base -OutDir $ro | Out-Null
         }
         $sum = @(Import-Csv -LiteralPath (Join-Path $ro 'summary.csv') -Encoding UTF8)
         $cmp = @($sum | Where-Object { $_.Result -eq 'FAIL' -and $_.Check -like 'query-vs-*' })
