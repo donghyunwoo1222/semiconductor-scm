@@ -12,11 +12,14 @@
 param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$State,
-    [string]$StatesJson = (Join-Path $PSScriptRoot 'states.json'),
-    [string]$BaselineCsvDir = (Join-Path $PSScriptRoot '..\data\csv\golden\S0'),
+    [string]$StatesJson,
+    [string]$BaselineCsvDir,
     [switch]$NoRestore
 )
 $ErrorActionPreference = 'Stop'
+# 기본값은 본문에서 채운다: 직접 실행(-File)하면 param 기본값의 $PSScriptRoot가 비어 바인딩 오류가 났다(#16, 원인은 확인하지 못함. 회귀 실행기는 인자를 명시해 영향이 없었다)
+if (-not $StatesJson) { $StatesJson = Join-Path $PSScriptRoot 'states.json' }
+if (-not $BaselineCsvDir) { $BaselineCsvDir = Join-Path $PSScriptRoot '..\data\csv\golden\S0' }
 $inv = [Globalization.CultureInfo]::InvariantCulture
 function Resolve-Abs([string]$p) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p) }
 function Fail([string]$m) { [Console]::Error.WriteLine("FAIL: $m"); exit 1 }
