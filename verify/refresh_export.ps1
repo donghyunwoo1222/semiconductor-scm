@@ -7,6 +7,7 @@
 - Excel이 가끔 내는 HRESULT 0x80040E4E(새 로고침 간헐 오류)는 최대 MaxRetry번 다시 시도하고 시도 횟수·오류를 LogFile에 기록한다. 다른 오류는 바로 실패.
 - 표는 통합문서 시트 이름과 같다. CSV는 UTF-8(BOM 없음), 날짜 yyyy-MM-dd, 숫자는 왕복 형식(R). 빈 셀은 빈 문자열, 오류 셀은 #ERR. 통합문서는 저장하지 않는다.
 - (#13) 새로 고침 전에 결과 표 8개의 셀 내용을 비운다. RefreshAll은 쿼리 오류(예: 필수 열 없음)를 예외로 내지 않고 이전 결과를 그대로 두기 때문에, 비우지 않으면 실패한 새로 고침이 직전 사례의 결과로 "성공"처럼 보인다. 비운 뒤 Kpi 표(항상 ALL 행이 있다)가 비어 있으면 실패로 보고 그 표를 한 번 더 새로 고쳐 오류 메시지를 LogFile에 남긴다.
+- (#14) -DashDir <폴더> : 새로 고침 뒤 같은 Excel 세션에서 Dashboard 시트의 dash_* 값을 내보내고(dash_lib.ps1) AvailableNow 표도 결과 CSV 폴더에 AvailableNow.csv로 내보낸다. 오류 셀·#### 가 있으면 실패. -SaveCopyAs <경로> : 새로 고친 통합문서를 그 경로에 사본으로 저장(작업 사본은 그대로).
 - PidFile에 우리가 띄운 Excel PID를 적는다(부모가 시간 초과 때 정리하려고). 끝나면 우리 Excel만 정리한다.
 종료 코드: 0 성공 / 1 실패. LogFile 마지막 줄: RESULT attempts=N retries=K status=OK|FAIL ...
 #>
@@ -15,9 +16,12 @@ param(
     [Parameter(Mandatory)][string]$OutDir,
     [int]$MaxRetry = 3,
     [string]$PidFile,
-    [string]$LogFile
+    [string]$LogFile,
+    [string]$DashDir,
+    [string]$SaveCopyAs
 )
 $ErrorActionPreference = 'Stop'
+if ($DashDir) { . (Join-Path $PSScriptRoot 'dash_lib.ps1') }
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $utf8 = New-Object Text.UTF8Encoding($false)
 function Resolve-Abs([string]$p) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p) }
@@ -42,7 +46,8 @@ try {
 
     # 이전 결과 비우기(위 설명). 표 안의 빈 행은 내보내기에서 건너뛴다
     $clearFail = @()
-    foreach ($n in $Tables) { try { $b = $wb.Worksheets.Item($n).ListObjects.Item(1).DataBodyRange; if ($b) { [void]$b.ClearContents() } } catch { $clearFail += "$n($($_.Exception.Message -replace '\s+', ' '))" } }
+    $clearTables = if ($DashDir) { $Tables + 'AvailableNow' + 'stg_ResponseOptions' } else { $Tables }
+    foreach ($n in $clearTables) { try { $b = $wb.Worksheets.Item($n).ListObjects.Item(1).DataBodyRange; if ($b) { [void]$b.ClearContents() } } catch { $clearFail += "$n($($_.Exception.Message -replace '\s+', ' '))" } }
     if ($clearFail.Count) { throw "결과 표 비우기 실패(이전 결과가 남아 성공처럼 보일 수 있다): $($clearFail -join '; ')" }
 
     # RefreshAll. 0x80040E4E는 다시 시도한다(이월 항목: 간헐 오류 원인은 확인하지 못했고 재시도로만 처리한다).
@@ -59,7 +64,8 @@ try {
 
     New-Item -ItemType Directory -Force -Path $Out | Out-Null
     $errCells = 0
-    foreach ($n in $Tables) {
+    $expTables = if ($DashDir) { $Tables + 'AvailableNow' } else { $Tables }
+    foreach ($n in $expTables) {
         $ws = $wb.Worksheets.Item($n)
         $ur = $ws.UsedRange; $nr = $ur.Rows.Count; $nc = $ur.Columns.Count
         $lines = New-Object System.Collections.Generic.List[string]; $rows = 0
@@ -91,6 +97,13 @@ try {
         try { [void]$wb.Worksheets.Item('Kpi').ListObjects.Item(1).QueryTable.Refresh($false) } catch { $why = $_.Exception.Message -replace '\s+', ' ' }
         throw "새로 고침 실패: Kpi 표가 비었다(쿼리 오류로 결과가 만들어지지 않음). $why"
     }
+    if ($DashDir) {
+        $xl.CalculateFull()
+        $d = Export-Dashboard $wb (Resolve-Abs $DashDir) ''
+        Log ("dashboard errors={0} hash={1} today_now={2} numeric_consts={3} missing_names={4}" -f $d.Errors, $d.Hash, $d.TodayNow, $d.Consts, $d.Missing)
+        if ($d.Errors -or $d.Hash -or $d.TodayNow -or $d.Consts -or $d.Missing) { throw "대시보드 점검 실패(오류 셀 $($d.Errors), ####  $($d.Hash), TODAY/NOW $($d.TodayNow), 숫자 상수 $($d.Consts), 없는 이름 $($d.Missing))" }
+    }
+    if ($SaveCopyAs) { $sp = Resolve-Abs $SaveCopyAs; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $sp) | Out-Null; $wb.SaveCopyAs($sp); Log "사본 저장: $sp" }
     $status = 'OK'
 }
 catch { Log "FAIL: $($_.Exception.Message) @ line $($_.InvocationInfo.ScriptLineNumber)"; $code = 1 }

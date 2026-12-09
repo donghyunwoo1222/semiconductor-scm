@@ -19,6 +19,7 @@ ALT(상태 이름 그대로): data\csv\alt(ColumnMap/ValueMap 대체 스키마)�
  -DataDirs <폴더,...> : 임의의 표준 스키마 CSV 폴더를 같은 방식으로 돌린다(큰 데이터 성능 측정용. 상태 이름은 dir-<폴더 이름>).
  -Schema/-States를 안 쓰고 -Seeds/-DataDirs만 쓰면 그것들만 돈다. 쿼리(pq\)는 건드리지 않는다.
 출력: OutDir\summary.csv (State, Table, Check, Result, Detail), 콘솔 요약 표. 종료 코드: 전부 통과 0, 하나라도 실패 1.
+-DashExport : (#14) 새로 고침 뒤 Dashboard 시트의 dash_* 값을 OutDir\<상태>\dash\로 내보내고(오류 셀·TODAY·숫자 상수 점검 포함) dash_compare.py로 화면 <-> 같은 실행의 결과 표 CSV(+골든) 대사한다(표준 스키마 입력만). 통합문서에 Dashboard 시트가 있어야 한다(inject -> build_dashboard 순서). 병렬 작업자에게도 전달된다.
 -Parallel N : (1~4, 기본 1) 작업 사본 통합문서를 N개(<OutDir>\.par\<k>\wb\) 따로 만들어 상태를 나눠 동시에 돌리고 상태 폴더·요약을 한곳으로 합친다. 같은 xlsx를 두 프로세스가 저장하지 않는다. ALT는 부모가 돌린다.
 -QueryCsvRoot <폴더> : Excel 대신 이미 내보낸 <폴더>\<상태>\query\*.csv를 쓴다(검증기 쪽 변이 시험용. 이 옵션을 쓰면 Refresh 행이 "재사용"으로 표시된다).
 -SpecScript <경로> : 다른 검증기 스크립트를 쓴다(변이 시험용). 기본 verify\spec_calc.py.
@@ -39,7 +40,8 @@ param(
     [string]$Python = 'python',
     [ValidateSet('Std', 'Alt', 'Both')][string]$Schema = 'Std',
     [string[]]$Seeds,
-    [string[]]$DataDirs
+    [string[]]$DataDirs,
+    [switch]$DashExport
 )
 $ErrorActionPreference = 'Stop'
 function Resolve-Abs([string]$p) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($p) }
@@ -125,6 +127,7 @@ function Invoke-Refresh([string]$st, [string]$wbp, [string]$sd, [string]$qd) {
     $pidFile = Join-Path $sd 'excel.pid'; $logFile = Join-Path $sd 'refresh.log'
     $argv = @('-NoProfile', '-File', ('"{0}"' -f (Join-Path $Here 'refresh_export.ps1')), '-Workbook', ('"{0}"' -f $wbp), '-OutDir', ('"{0}"' -f $qd),
         '-MaxRetry', $MaxRetry, '-PidFile', ('"{0}"' -f $pidFile), '-LogFile', ('"{0}"' -f $logFile))
+    if ($DashExport) { $argv += @('-DashDir', ('"{0}"' -f (Join-Path $sd 'dash')), '-SaveCopyAs', ('"{0}"' -f (Join-Path $sd 'refreshed.xlsx'))) }  # 새로 고친 사본(화면 재계산 확인용)
     $p = Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden
     $t0 = Get-Date
     if (-not $p.WaitForExit($RefreshTimeoutSec * 1000)) {
@@ -225,6 +228,16 @@ function Invoke-State([string]$st) {
     # 7. 불변식 3종(계약서 8장 말미)을 쿼리 출력에 직접 검사
     $iv = Invoke-Py @((Join-Path $Here 'check_invariants.py'), $qd)
     Add-Row $st '-' 'invariants' $(if ($iv.Code -eq 0) { 'PASS' } else { 'FAIL' }) (($iv.Out -split "`n" | Select-Object -Last 3) -join ' / ')
+    # 8. (#14) 대시보드 화면 값 <-> 같은 실행의 결과 표 CSV(+골든)
+    if ($DashExport -and -not $isAlt) {
+        $dpart = Join-Path $sd 'dash_compare.csv'
+        $dc = @((Join-Path $Here 'dash_compare.py'), '--state', $st, '--dash', (Join-Path $sd 'dash'), '--query', $qd, '--input', $inDir, '--out', $dpart)
+        if ($isGolden) { $dc += @('--golden', $Gj) }
+        if (Test-Path -LiteralPath $dpart) { Remove-Item -LiteralPath $dpart -Force }
+        $r = Invoke-Py $dc
+        if ($r.Code -ge 2 -or -not (Test-Path -LiteralPath $dpart)) { Add-Row $st 'Dashboard' 'dash' 'FAIL' "dash_compare 실패(종료 코드 $($r.Code)): $($r.Out)" }
+        else { Merge-Compare $dpart; Add-Row $st 'Dashboard' 'dash' $(if ($r.Code -eq 0) { 'PASS' } else { 'FAIL' }) ($r.Out -split "`n" | Select-Object -First 1) }
+    }
 }
 
 if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
@@ -237,6 +250,7 @@ if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
         Copy-Item -LiteralPath $Wb -Destination (Join-Path $wd 'wb\SCM_Workbench.xlsx')
         $argv = @('-NoProfile', '-File', ('"{0}"' -f $PSCommandPath), '-States', ($grp -join ','), '-Workbook', ('"{0}"' -f (Join-Path $wd 'wb\SCM_Workbench.xlsx')), '-OutDir', ('"{0}"' -f (Join-Path $wd 'out')),
             '-CsvRoot', ('"{0}"' -f $Csv), '-StatesJson', ('"{0}"' -f $Sj), '-Golden', ('"{0}"' -f $Gj), '-SpecScript', ('"{0}"' -f $Spec), '-RefreshTimeoutSec', $RefreshTimeoutSec, '-MaxRetry', $MaxRetry, '-Python', $Python)
+        if ($DashExport) { $argv += '-DashExport' }
         $mine = @($grp | Where-Object { $DirMap.ContainsKey($_) } | ForEach-Object { $DirMap[$_] }); if ($mine.Count) { $argv += @('-DataDirs', ('"{0}"' -f ($mine -join ','))) }   # 작업자에게는 자기 몫의 폴더만
         $procs += Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden; $groups += ,$grp
     }
