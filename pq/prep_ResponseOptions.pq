@@ -2,28 +2,7 @@
 // 격리되지 않은 Events 행에 없는 EventID(Received 포함, 결정 6), 출발 센터가 주창고인 Transfer(결정 1)).
 // 상태 전이 검사는 #9 담당. PartID 참조 검사는 하지 않는다(Demand만 검사).
 let
-    Base = fn_Prep("ResponseOptions", {
-        [N = "OptionID", K = "ID", R = true],
-        [N = "EventID", K = "ID", R = true],
-        [N = "PartID", K = "ID", R = true],
-        [N = "OptionType", K = "Enum", R = true, A = {"Transfer", "Expedite", "Reschedule"}],
-        [N = "SourceCenterID", K = "ID", R = false],
-        [N = "Qty", K = "Int", R = true],
-        [N = "ETA", K = "Date", R = false],
-        [N = "EtaStatus", K = "Enum", R = false, A = {"확정", "미확정", "지연이력"}],
-        [N = "ShipDate", K = "Date", R = false],
-        [N = "TransportMode", K = "Text", R = false],
-        [N = "Incoterm", K = "Text", R = false],
-        [N = "TransitDays", K = "Int", R = false],
-        [N = "CustomsDays", K = "Int", R = false],
-        [N = "AddCost", K = "Int", R = true],
-        [N = "RevisedNeedDate", K = "Date", R = false],
-        [N = "RevisedInstallDate", K = "Date", R = false],
-        [N = "ReceivedDate", K = "Date", R = false],
-        [N = "Owner", K = "Text", R = false],
-        [N = "ConfirmBy", K = "Text", R = false],
-        [N = "Status", K = "Enum", R = true, A = {"Proposed", "Selected", "Shipped", "Received", "Rejected", "Cancelled"}]
-    }, {"OptionID"}),
+    Base = fn_Prep("ResponseOptions", fn_Specs[ResponseOptions], {"OptionID"}),
     PC = Cfg[PrimaryCenter],
     EvOk = List.Buffer(Table.Column(Table.SelectRows(prep_Events, (r) => List.IsEmpty(r[_E])), "EventID")),
     Dups = fn_DupKeys(Base, {"OptionID"}),

@@ -77,6 +77,6 @@ let
     Q08 = List.Transform(Table.ToRecords(Quarantine), (q) => {"Q08", q[TableName], q[RowKey] ?? "", q[Detail]})
         & List.Transform(Table.ToRecords(OptionTransition), (t) => {"Q08", t[TableName], t[RowKey], t[Detail]}),
 
-    All = Q01 & Q02 & Q04 & Q05a & Q05b & Q06 & Q07 & Q07s & Q08 & Q09 & Q10 & I01
+    All = Q01 & Q02 & Q04 & Q05a & Q05b & Q06 & Q07 & Q07s & Q08 & Q09 & Q10 & I01 & Table.ToRows(IngestNotes)
 in
     Table.FromRows(All, type table [RuleID = text, TableName = text, RowKey = text, Detail = text])
