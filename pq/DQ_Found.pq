@@ -1,5 +1,5 @@
 // 규칙별 위반 후보 행 {RuleID, TableName, RowKey, Detail}(중복·정렬·심각도는 DQ_Issues가 한다). 임계값은 Cfg(AsOfDate, ToleranceQty)만 쓴다.
-// 범위 해석(계약서에 명시 없음, TIL 기록): Q01은 Open 입고와 취소·거절 아닌 Transfer/Expedite, Q04는 Selected·Shipped·Received Transfer, Q01·Q09·Q10은 센터 구분 없이 입력 표 전체,
+// 범위 해석(계약서에 명시 없음, TIL 기록): Q01은 Open 입고와 취소·거절 아닌 Transfer/Expedite, Q04는 Selected·Shipped Transfer(Received 이관 자체는 제외, 8장), Q01·Q09·Q10은 센터 구분 없이 입력 표 전체,
 // Q07은 6.2 가산 후보(주창고, AvailableNowDetail), I01은 이벤트와 연결된 Received 대응안만(Inbound는 이벤트 연결 없음).
 let
     Asof = Cfg[AsOfDate],
@@ -27,7 +27,7 @@ let
 
     // Q04: 이관 가능량은 OptionActive가 계산한다(배정 제외도 같은 값을 쓴다).
     Tr = Record.FromList(Table.Column(OptionActive, "TransferableQty"), Table.Column(OptionActive, "OptionID")),
-    Q04 = List.Transform(List.Select(OR, (o) => o[OptionType] = "Transfer" and List.Contains({"Selected", "Shipped", "Received"}, o[Status]) and o[Qty] > Record.Field(Tr, o[OptionID])),
+    Q04 = List.Transform(List.Select(OR, (o) => o[OptionType] = "Transfer" and List.Contains({"Selected", "Shipped"}, o[Status]) and o[Qty] > Record.Field(Tr, o[OptionID])),
               (o) => {"Q04", "ResponseOptions", o[OptionID], "이관 수량 " & n(o[Qty]) & " > 이관 가능량 " & n(Record.Field(Tr, o[OptionID])) & " (출발 " & (o[SourceCenterID] ?? "없음") & ")"}),
 
     // Q05: ① 2단계에 투입된 안의 수량이 실제 배정량보다 큼(초과 충족) ② 같은 줄에 Reschedule과 이관·긴급이 함께 활성.
