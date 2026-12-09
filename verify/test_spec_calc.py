@@ -350,7 +350,8 @@ class Edge(Base):
         self.assertEqual(len([r for r in out["DQ_Issues"] if r["RowKey"] == "D-01"]), 1)
         self.assertFalse([r for r in out["LineStatus"] if r["DemandID"] == "D-01"])
         self.assertEqual(row(out, "EventStatus", EventID="EV-A")["ReadinessCurrent"], "")  # 분모 0 = 빈 값
-        self.assertEqual(row(out, "EventStatus", EventID="EV-A")["EventStatus"], "")
+        # C4(이슈 #12): 줄이 모두 격리돼 줄이 없는 이벤트의 상태는 빈 값이 아니라 "자료 없음"(계약서 6.4)
+        self.assertEqual(row(out, "EventStatus", EventID="EV-A")["EventStatus"], "자료 없음")
 
     def test_same_event_part_two_lines_all_q08(self):
         t = golden()
