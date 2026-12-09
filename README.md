@@ -21,15 +21,15 @@ Excel 입력 표 10개 → Power Query 순차 배정 → 위험 판정·대응�
 | Windows PowerShell 5.1 | 5.1 | 스크립트는 `powershell -NoProfile -File ...`로 실행 |
 | Python 3 (표준 라이브러리만) | 3.14.8 | 추가 설치 패키지 없음. `python -I`로 실행. 다른 Python 버전은 확인하지 못했다. |
 | Git | | 저장소 복제용 |
-| Power BI Desktop (선택) | 열어 본 적 없음 | `pbi/`는 텍스트 프로젝트(PBIP)로 작성만 했고 **Desktop에서 열림·새로 고침을 확인하지 못했다.** |
+| Power BI Desktop (선택) | 실행만 확인(`docs/env-check.md` E1, 빈 보고서) | `pbi/` 프로젝트(PBIP)는 텍스트로 작성만 했고 **Desktop에서 열거나 새로 고친 적이 없다(E2 미확인).** |
 
 경로에 한글·공백이 있어도 되도록 스크립트를 따옴표 경로로 작성했습니다. 시스템 지역은 ko-KR에서만 확인했습니다(영문 지역은 확인하지 못했다).
 
 ## 실행 방법
 
-모든 명령은 저장소 루트에서 **PowerShell**로 실행합니다(Git Bash에서는 `apply_state.ps1`이 실패한 적이 있어 확인하지 못했습니다). `.xlsx`는 Git으로 추적하지 않으므로(`.gitignore`) 저장소를 복제하면 통합문서가 없습니다. 제출용 `SCM_Workbench.xlsx`를 받았다면 1단계를 건너뛰고 2단계부터 하세요.
+모든 명령은 저장소 루트에서 **PowerShell**로 실행합니다(Git Bash 실행은 확인하지 못했습니다). `.xlsx`는 Git으로 추적하지 않으므로(`.gitignore`) 저장소를 복제하면 통합문서가 없습니다. 제출용 `SCM_Workbench.xlsx`를 받았다면 1단계를 건너뛰고 2단계부터 하세요.
 
-### 1. 통합문서 만들기 (저장소만으로, 약 5분: 쿼리 주입 약 4.5분 측정)
+### 1. 통합문서 만들기 (저장소만으로, 약 3.5분: 새 폴더 재현 시험에서 쿼리 주입 204초 측정)
 
 순서가 중요합니다: 입력 적재 → 쿼리 주입 → 대시보드(주입이 결과 표 시트를 지우고 다시 만들기 때문).
 
@@ -44,7 +44,7 @@ powershell -NoProfile -File verify\add_usage_sheet.ps1 -Workbook work\final\SCM_
 
 ### 2. 열기와 새로 고침
 1. `SCM_Workbench.xlsx`를 열고 "편집 사용"을 누릅니다. 첫 시트 `사용법`에 같은 안내가 있습니다.
-2. 데이터 탭 → **모두 새로 고침**. 이 PC에서 한 번에 약 3.5분(206~238초 측정) 걸렸습니다. 끝날 때까지 다른 조작을 하지 않습니다.
+2. 데이터 탭 → **모두 새로 고침**. 이 PC에서 한 번에 약 3.5분(203~238초 측정) 걸렸습니다. 끝날 때까지 다른 조작을 하지 않습니다.
 3. `Dashboard` 시트에서 값을 봅니다. S0(기본 입력)의 기대 화면은 [`docs/demo_script.md`](docs/demo_script.md) 구간 1입니다.
 
 ### 3. 상태 전환 (S0 → S1 예)
@@ -68,7 +68,7 @@ New-Item -ItemType Directory -Force work\reg | Out-Null
 Copy-Item work\final\SCM_Workbench.xlsx work\reg\SCM_Workbench.xlsx
 powershell -NoProfile -File verify\run_regression.ps1 -States S0 -Workbook work\reg\SCM_Workbench.xlsx -OutDir out\regression -DashExport
 
-# 골든 10상태 전부 + 대체 스키마(약 16~18분, 작업 사본 3개 병렬)
+# 골든 10상태 전부 + 대체 스키마(약 15~18분, 작업 사본 3개 병렬)
 powershell -NoProfile -File verify\run_regression.ps1 -Workbook work\reg\SCM_Workbench.xlsx -OutDir out\regression -DashExport -Parallel 3
 ```
 `run_regression.ps1`은 `-Workbook`에 준 파일을 직접 바꾸므로(상태 패치를 적용해 저장) **항상 작업 사본(`work\reg\`)을 넘깁니다.** 종료 코드 0이면 전부 통과, 1이면 하나라도 실패입니다. 결과는 `out\regression\summary.csv`와 콘솔 표입니다.
@@ -100,6 +100,8 @@ powershell -NoProfile -File verify\run_regression.ps1 -Workbook work\reg\SCM_Wor
 | 변이 시험(일부러 결함을 넣어 검증이 잡는지, 이전 이슈 기록) | 9건 중 8건 잡고 1건 놓침(`docs/mutation-test.md`) |
 | 이식성(이전 이슈 기록, 이번에 다시 실행하지 않음) | 골든 10 + 대체 스키마 10 = 20사례 통과. 무작위 seed 10개는 계약서 모호함 2유형만 다름(`docs/portability.md`) |
 
+새 폴더 재현 시험: 저장소를 공백이 든 새 경로에 복제(`git clone`)해 이 README의 1·3·4단계 명령만 실행 → 통합문서 생성(약 3.5분), 단위 시험 10개 파일 통과, S0 회귀·화면 대사 통과(210초), S1 적용·새로 고침 후 EV-B 50.00%/100.00% 정상. 막힌 곳 없음(README에서 `work\demo` 폴더 생성 누락 1건은 미리 고침). 손으로 Excel을 여는 2단계는 하지 않았다.
+
 확인하지 못한 것: 다른 Excel 버전, 영문 지역 설정, 다른 Python 버전, Power BI Desktop 열기, 대량 데이터 새로 고침 완료, 화면 육안 확인.
 
 검증기(`verify/spec_calc.py`)는 쿼리(`pq/`)를 보지 않고 계약서만으로 작성한 독립 계산입니다. 골든 기대값(계약서 9.2)은 사용자 직접 검산 서명 전이라 `verified=false`입니다. 통과는 "계약서 9.2와 일치"이지 "서명된 정답"이 아닙니다.
@@ -127,7 +129,8 @@ powershell -NoProfile -File verify\run_regression.ps1 -Workbook work\reg\SCM_Wor
 
 | 경로 | 내용 | Git |
 |---|---|---|
-| `data/csv/golden/<상태>/` | 골든 입력 CSV(10상태), `alt/`(대체 스키마), `random/seedN/`(무작위 10개) | 추적 |
+| `data/csv/golden/<상태>/` | 골든 입력 CSV(10상태) | 추적 |
+| `data/csv/alt/`, `data/csv/random/seedN/` | 대체 스키마, 무작위 10개 | 추적 |
 | `pq/` | Power Query M 텍스트(쿼리 44개 파일) | 추적 |
 | `verify/` | 적재·주입·대시보드·회귀 스크립트, Python 검증기·시험, 골든 기대값 `golden.json`, 상태 패치 `states.json` | 추적 |
 | `pbi/` | Power BI 프로젝트(PBIP/TMDL, 보조) | 추적 |
