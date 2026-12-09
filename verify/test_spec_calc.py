@@ -839,6 +839,236 @@ class Rules(Base):
         self.assertEqual(a, b)
 
 
+def rewrite_header(inp, table, drop=(), rename=None):
+    """원천 CSV의 열을 통째로 지우거나 헤더 철자만 바꾼다(값은 그대로)."""
+    p = os.path.join(inp, table + ".csv")
+    with open(p, encoding="utf-8", newline="") as f:
+        rows = list(csv.reader(f))
+    keep = [i for i, h in enumerate(rows[0]) if h not in drop]
+    rows = [[r[i] for i in keep] for r in rows]
+    rows[0] = [(rename or {}).get(h, h) for h in rows[0]]
+    with open(p, "w", encoding="utf-8", newline="") as f:
+        csv.writer(f, lineterminator="\n").writerows(rows)
+
+
+class Decisions(Base):
+    """계약서 7장 '검증 1차 결정(2026-12-09)' 8항목. 결정마다 해당 규칙만 깨는 최소 입력으로 양성·음성을 본다."""
+
+    def add_event(self, t, eid="EV-E"):
+        t["Events"].append(R("Events", EventID=eid, InstallDate="2026-12-15", Status="Planned", Priority="4"))
+
+    # ---- 결정 1: Transfer 출발 센터가 주창고면 Q08 격리·배정 제외
+    def test_d1_transfer_from_primary_center_q08(self):
+        for src, status in [("CEN-P", "Selected"), (" cen-p ", "Selected"), ("CEN-P", "Proposed")]:
+            with self.subTest(src=src, status=status):
+                t = golden()
+                opt(t, "OPT-T", Status=status, SourceCenterID=src)
+                out = self.run_tables(t)
+                self.assertEqual(rules(out, "Q08"), {"OPT-T"})
+                self.assertFalse([r for r in out["Allocation"] if r["Stage"] == "2"])
+                self.assertFalse([r for r in out["ResidualSupply"] if r["SupplyType"] == "Option"])
+                self.assertNotIn("OPT-T", {r["OptionID"] for r in out["OptionCompare"]})
+
+    def test_d1_other_source_and_expedite_not_q08(self):
+        t = golden()
+        opt(t, "OPT-T", Status="Selected")  # 출발 CEN-S
+        opt(t, "OPT-E", SourceCenterID="CEN-P")  # Expedite는 출발 센터 개념이 아니다
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), set())
+        self.assertEqual(row(out, "Allocation", DemandID="D-02", Stage="2")["SupplyID"], "OPT-T")
+
+    # ---- 결정 2: 미래 스냅샷은 최신 선택에서 제외, Q07
+    def test_d2_future_snapshot_excluded_and_q07(self):
+        t = golden()  # AsOfDate 12-07
+        inv(t, "PART-001", "CEN-P", "99", snap="2026-12-08")
+        out = self.run_tables(t)
+        self.assertEqual(total(out), "15")
+        self.assertEqual(rules(out, "Q07"), {"PART-001|CEN-P|2026-12-08"})
+        self.assertEqual(rules(out, "Q08"), set())
+
+    def test_d2_snapshot_on_asof_is_not_future(self):
+        t = golden()
+        inv(t, "PART-001", "CEN-X", "99", snap="2026-12-07")  # 기준일 당일
+        self.assertEqual(rules(self.run_tables(t), "Q07"), set())
+
+    def test_d2_only_future_snapshot_means_no_primary_row(self):
+        t = golden()
+        inv(t, "PART-009", "CEN-P", "5", snap="2026-12-08")
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-A", PartID="PART-009", Qty="2",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        out = self.run_tables(t)
+        self.assertEqual(row(out, "LineStatus", DemandID="D-05")["CurrentQty"], "0")  # 주창고 행 없음 = OnHand 0
+        self.assertIn(("Q07", "PART-009|CEN-P|2026-12-08"), dq(out))
+        self.assertNotIn(("Q08", "D-05"), dq(out))  # 자재는 존재한다(결정 5)
+
+    def test_d2_future_source_snapshot_ignored_for_q04(self):
+        t = golden()
+        inv(t, "PART-001", "CEN-S", "100", snap="2026-12-08")  # 가능량은 12-07 행 7-2=5
+        opt(t, "OPT-T", Status="Selected", Qty="6")
+        self.assertEqual(rules(self.run_tables(t), "Q04"), {"OPT-T"})
+
+    # ---- 결정 3: 입고 행 격리 조건
+    def test_d3_inbound_quarantine_conditions(self):
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        bad = {"IB-1": dict(Status="Received", ReceivedQty="4"),  # 일자 공란
+               "IB-2": dict(Status="Received", ReceivedDate="2026-12-08"),  # 수량 공란
+               "IB-3": dict(Status="Received", ReceivedQty="0", ReceivedDate="2026-12-08"),  # 수량 0
+               "IB-4": dict(Status="Open", ReceivedQty="3", ETA="2026-12-14")}  # Open: 수량만 있고 일자 공란
+        good = {"IB-5": dict(Status="Received", ReceivedQty="4", ReceivedDate="2026-12-08"),
+                "IB-6": dict(Status="Open", ReceivedQty="0", ETA="2026-12-14"),
+                "IB-7": dict(Status="Open", ReceivedQty="", ETA="2026-12-14")}
+        for i, kw in {**bad, **good}.items():
+            ibound(t, i, OpenQty="2", **kw)
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), set(bad))
+        self.assertEqual(total(out), "19")  # IB-5의 4만 가산
+        lots = {r["SupplyID"] for r in out["ResidualSupply"] if r["SupplyType"] == "Inbound"}
+        self.assertTrue({"IB-001", "IB-6", "IB-7"} <= lots)
+        self.assertFalse(lots & {"IB-4"})  # 행 전체 격리: Open 로트도 배정 후보가 아니다
+
+    # ---- 결정 4: 격리된 Demand 행과 같은 EventID 또는 PartID의 줄은 DataIncomplete=Y
+    def test_d4_data_incomplete_by_part_only(self):
+        t = golden()
+        self.add_event(t)
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-E", PartID="PART-001", Qty="0",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), {"D-05"})
+        self.assertEqual({r["DemandID"]: r["DataIncomplete"] for r in out["LineStatus"]},
+                         {"D-01": "Y", "D-02": "Y", "D-03": "N", "D-04": "N"})
+
+    def test_d4_unrelated_quarantined_demand_flags_nothing(self):
+        t = golden()
+        self.add_event(t)
+        inv(t, "PART-009", "CEN-P", "5")
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-E", PartID="PART-009", Qty="0",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), {"D-05"})
+        self.assertEqual({r["DataIncomplete"] for r in out["LineStatus"]}, {"N"})
+
+    # ---- 결정 5: 자재 존재 = Demand 외 모든 표의 PartID 합집합(격리 행 포함)
+    def test_d5_part_known_only_from_quarantined_row_stays_valid(self):
+        t = golden()
+        inv(t, "PART-009", "CEN-P", "abc")  # 형식 오류로 격리되지만 자재는 존재한다
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-A", PartID="PART-009", Qty="2",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        out = self.run_tables(t)
+        self.assertEqual(len(rules(out, "Q08")), 1)  # 격리된 재고 행 하나뿐(D-05는 아니다)
+        self.assertNotIn(("Q08", "D-05"), dq(out))
+        self.assertEqual(row(out, "LineStatus", DemandID="D-05")["CurrentQty"], "0")
+
+    def test_d5_part_known_only_from_options_is_valid_for_demand(self):
+        t = golden()
+        new_opt(t, "OPT-P7", "Expedite", PartID="PART-007", Qty="1", ETA="2026-12-10")
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-A", PartID="PART-007", Qty="1",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        self.assertNotIn(("Q08", "D-05"), dq(self.run_tables(t)))
+
+    def test_d5_part_in_no_table_is_q08(self):
+        t = golden()
+        t["Demand"].append(R("Demand", DemandID="D-05", EventID="EV-A", PartID="PART-ZZZ", Qty="1",
+                             NeedDate="2026-12-09", IsRequired="Y"))
+        self.assertIn(("Q08", "D-05"), dq(self.run_tables(t)))
+
+    # ---- 결정 6: 대응안의 EventID가 Events에 없으면 Q08(Received 포함)
+    def test_d6_option_with_unknown_event_q08(self):
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        new_opt(t, "OPT-U1", "Expedite", EventID="EV-Z", Qty="2", ETA="2026-12-09", Status="Selected")
+        new_opt(t, "OPT-U2", "Expedite", EventID="EV-Z", Qty="3", ETA="2026-12-08", Status="Received",
+                ReceivedDate="2026-12-08")
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q08"), {"OPT-U1", "OPT-U2"})
+        self.assertEqual(total(out), "15")  # 격리된 Received 안은 재고 풀에도 들어가지 않는다
+        self.assertFalse([r for r in out["ResidualSupply"] if r["SupplyID"] in ("OPT-U1", "OPT-U2")])
+
+    def test_d6_option_of_done_event_is_not_q08(self):
+        t = golden()
+        find(t, "Events", EventID="EV-B")["Status"] = "Done"  # Events에는 있다
+        opt(t, "OPT-T", Status="Selected")
+        self.assertEqual(rules(self.run_tables(t), "Q08"), set())
+
+    # ---- 결정 7: 헤더 정규화, 선택 열 부재는 I02
+    def test_d7_header_trim_and_case_insensitive(self):
+        t = golden()
+        inp = os.path.join(self.tmp, "h_in")
+        write_inputs(t, inp)
+        rewrite_header(inp, "Demand", rename={"Qty": " qty ", "NeedDate": "NEEDDATE", "DemandID": "demandid"})
+        rewrite_header(inp, "Inventory", rename={"OnHandQty": "onhandqty "})
+        outp = os.path.join(self.tmp, "h_out")
+        self.assertEqual(spec_calc.main([inp, outp]), 0)
+        out = read_out(outp)
+        self.assertEqual(rules(out, "Q08"), set())
+        self.assertEqual(rules(out, "I02"), set())
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["FillCurrent"], "0.5000")
+
+    def test_d7_column_map_source_matches_trim_and_case(self):
+        t = golden()
+        inp = os.path.join(self.tmp, "cm_in")
+        write_inputs(t, inp)
+        rewrite_header(inp, "Demand", rename={"Qty": "Quantity"})
+        with open(os.path.join(inp, "ColumnMap.csv"), "w", encoding="utf-8", newline="") as f:
+            f.write("TableName,StandardColumn,SourceColumn\ndemand, qty , QUANTITY \n")
+        outp = os.path.join(self.tmp, "cm_out")
+        self.assertEqual(spec_calc.main([inp, outp]), 0)
+        self.assertEqual(row(read_out(outp), "LineStatus", DemandID="D-02")["FillCurrent"], "0.5000")
+
+    def test_d7_missing_optional_columns_i02_per_column(self):
+        t = golden()
+        inp = os.path.join(self.tmp, "o_in")
+        write_inputs(t, inp)
+        rewrite_header(inp, "Events", drop=("EventName",))
+        rewrite_header(inp, "Inbound", drop=("TransportMode", "ShipDate"))
+        rewrite_header(inp, "Inventory", rename={"ReserveQty": "reserveqty"})  # 철자만 다름: 부재 아님
+        outp = os.path.join(self.tmp, "o_out")
+        self.assertEqual(spec_calc.main([inp, outp]), 0)
+        out = read_out(outp)
+        self.assertEqual(rules(out, "I02"), {"Events.EventName", "Inbound.TransportMode", "Inbound.ShipDate"})
+        r = row(out, "DQ_Issues", RuleID="I02", RowKey="Events.EventName")
+        self.assertEqual((r["Severity"], r["TableName"]), ("정보", "Events"))
+        base = self.run_tables(golden(), "base")
+        for k in ("Allocation", "LineStatus", "EventStatus", "ResidualSupply", "OptionCompare", "Breakeven", "Kpi"):
+            self.assertEqual(out[k], base[k], k)  # 계산에는 영향이 없다
+
+    def test_d7_missing_optional_value_column_is_null(self):
+        t = golden()  # ETA 열이 통째로 없으면 모든 ETA가 null: IB-001은 ETA 누락(Q01)
+        inp = os.path.join(self.tmp, "n_in")
+        write_inputs(t, inp)
+        rewrite_header(inp, "Inbound", drop=("ETA",))
+        outp = os.path.join(self.tmp, "n_out")
+        self.assertEqual(spec_calc.main([inp, outp]), 0)
+        out = read_out(outp)
+        self.assertIn(("I02", "Inbound.ETA"), dq(out))
+        self.assertIn(("Q01", "IB-001"), dq(out))
+
+    def test_d7_missing_required_column_still_exit2_with_case_variant(self):
+        t = golden()
+        inp = os.path.join(self.tmp, "r_in")
+        write_inputs(t, inp)
+        rewrite_header(inp, "Demand", drop=("Qty",), rename={"NeedDate": " needdate"})
+        self.assertEqual(spec_calc.main([inp, os.path.join(self.tmp, "r_out")]), 2)
+
+    # ---- 결정 8: Received 이관 자체는 Q04 검사 제외(다른 이관 가능량 합에는 포함)
+    def test_d8_received_transfer_not_checked_but_counted(self):
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        opt(t, "OPT-T", Status="Received", Qty="6", ETA="2026-12-08", ReceivedDate="2026-12-08")  # 6 > 가능량 5
+        self.assertEqual(rules(self.run_tables(t), "Q04"), set())
+        t = golden()
+        setting(t, "AsOfDate", "2026-12-08")
+        opt(t, "OPT-T", Status="Received", Qty="3", ETA="2026-12-08", ReceivedDate="2026-12-08")
+        new_opt(t, "OPT-T2", "Transfer", EventID="EV-A", SourceCenterID="CEN-S", Qty="3", ETA="2026-12-10",
+                Status="Selected")
+        self.assertEqual(rules(self.run_tables(t, "b"), "Q04"), {"OPT-T2"})  # Received 3이 합에 들어가 5-3 < 3
+
+    def test_d8_selected_transfer_still_checked(self):
+        t = golden()
+        opt(t, "OPT-T", Status="Selected", Qty="6")
+        self.assertEqual(rules(self.run_tables(t), "Q04"), {"OPT-T"})
+
+
 class Contract(Base):
     def test_output_format(self):
         t = golden()

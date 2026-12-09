@@ -6,7 +6,7 @@
 
 ```
 python -I verify/spec_calc.py <입력폴더> <출력폴더>        # 종료 코드 0 정상 / 1 불변식 위반 / 2 입력 오류
-python -I verify/test_spec_calc.py                          # 시험 71개 (python -m unittest verify/test_spec_calc.py 도 됨)
+python -I verify/test_spec_calc.py                          # 시험 92개 (python -m unittest verify/test_spec_calc.py 도 됨)
 ```
 
 주의: `python -I -m unittest verify/test_spec_calc.py`는 `-I`가 현재 폴더를 import 경로에서 빼서 `No module named 'verify'`로 실패한다. 시험 파일을 직접 실행하면 된다.
@@ -18,8 +18,8 @@ python -I verify/test_spec_calc.py                          # 시험 71개 (pyth
 1. [불일치] **S3 DQ**: 9.2는 `Q02, I01`만 적었으나 6장·8장 규칙대로면 `Q09(RET-001)`이 더 나온다. S3의 AsOfDate 12-12가 RET-001 DueDate 12-10보다 늦고 검사 대기이기 때문이다. 검증기는 규칙을 따른다. 계약서 9.2 S3에 Q09를 추가하거나, Q09 조건을 고쳐야 한다.
 2. [불일치] **Q10 경계**: 6.3은 "ETA ≤ AsOfDate", 8장은 "ETA < AsOfDate". 8장(표)을 따랐다(ETA = AsOfDate면 Q10 없음). 골든에는 해당 사례가 없다.
 3. [해석] **Q03 결번, 정보 ID 없는 이벤트**: 음수 OnHand, 타 센터 행 제외, 주창고 행 없음은 "정보/경고로 남긴다"만 있고 ID가 없다. DQ_Issues에 내지 않았다(골든 DQ 집합이 어긋나기 때문).
-4. [해석] **자재 마스터가 없다**: "없는 PartID 참조"는 Inventory·Inbound·Returns·CycleCount에 한 번도 나오지 않은 자재로 정의했다(Demand·대응안은 검사 대상).
-5. [해석] **Q04 적용 상태**: Selected·Shipped·Received Transfer만 검사한다(Proposed는 안 본다). 출발 센터·자재가 같은 다른 활성 Transfer 수량을 "자기 제외 합"으로 뺀다. 출발 센터 행이 없으면 가능량 0.
+4. [해석] **자재 마스터가 없다**: "없는 PartID 참조"(7장 결정 5)는 Demand를 뺀 모든 입력 표(격리 행 포함)에 한 번도 나오지 않은 자재다. 대응안의 PartID는 자기 표만으로는 존재를 보증하지 못하게 대응안 표를 뺀 합집합으로 검사한다(대응안 표를 넣으면 검사가 항상 통과하는 빈 검사가 된다).
+5. [해석] **Q04 적용 상태**: Selected·Shipped Transfer만 검사한다(Proposed는 안 보고, Received 이관 자체도 검사하지 않는다 — 7장 결정 8. 단 다른 이관의 가능량 합에는 Received도 들어간다). 출발 센터·자재가 같은 다른 활성 Transfer 수량을 "자기 제외 합"으로 뺀다. 출발 센터 행이 없으면 가능량 0. 출발 센터 재고도 미래 스냅샷(> AsOfDate)은 쓰지 않는다.
 6. [해석] **Reschedule**: `CoversShortfall`=Y 고정, `MarginDays`는 빈 값, 지연일은 RevisedInstallDate − 이벤트 InstallDate.
 7. [해석] **Badge**: 여러 개면 `; `로 잇는다(계약서 7장. `미충족 N`의 N은 부족분 − 안 수량, `비교 불가`, `지연` 또는 `여유 부족` 순). ETA가 공란이면 `비교 불가`와 TotalCost 빈 값.
 8. [해석] **OptionCompare·Breakeven 범위**: 대응안 중 Rejected·Cancelled를 뺀 전부가 OptionCompare. Breakeven은 같은 (이벤트, 자재)에서 CoversShortfall=Y이고 총비용을 낼 수 있는 안끼리 모든 쌍. (OptionLow, OptionHigh)=(AddCost 낮은 쪽, 높은 쪽), 동률이면 OptionID 순. 교차가 있으면 Note 빈 값, PerDay는 소수 둘째 자리.
@@ -31,3 +31,7 @@ python -I verify/test_spec_calc.py                          # 시험 71개 (pyth
 14. [해석] **Inbound.ReceivedQty**는 Status와 관계없이 더한다. 2단계 후보는 Q04 위반을 뺀 뒤 OptionID 첫 건.
 15. [해석] **ResidualSupply 행**: Stock은 주창고 최신 재고가 있거나 수요 줄이 있는 자재, Option은 활성 Transfer/Expedite(Selected·Shipped, 이벤트가 활성)이며 Q04로 제외된 안은 행을 만들지 않고(계약서 7장, #8 이후 수정), Reschedule 제외, Inbound는 주창고 Open 로트.
 16. [해석] **ValueMap**: 해당 (표, 열)에 매핑이 하나라도 있으면 매핑에 없는 비어 있지 않은 값은 unmapped로 Q08. 표준값 그대로인 입력은 매핑이 있는 열에서는 오류가 되므로 표준 스키마 입력(ValueMap 빈 표)에서만 항등으로 쓴다.
+17. [해석] **I02 범위(결정 7)**: 5장 모든 입력 표의 선택 열이 대상이다. Settings.Note도 포함한다(ColumnMap·ValueMap 파일 자체가 없는 경우는 열 부재가 아니라 매핑 없음). 필수 열이 없으면 기존대로 종료 코드 2.
+18. [해석] **Transfer 출발 센터 Q08(결정 1)**: 상태와 관계없이 Transfer 행 전체(Proposed 포함)를 격리한다. 출발 센터 비교는 Trim·대문자 정규화 후다. Expedite는 출발 센터가 의미 없어 대상이 아니다.
+19. [해석] **미래 스냅샷 Q07(결정 2)**: RowKey는 Inventory 복합 키(`PartID|CenterID|SnapshotDate`). 제외된 행은 Q08이 아니며 자재 존재 판단(결정 5)에는 쓰인다.
+20. [해석] **입고 격리(결정 3)**: Received의 `ReceivedQty` 공란과 0을 모두 격리한다(기존에는 공란을 0으로 보고 통과). 센터가 주창고가 아닌 행도 행 단위 격리 규칙은 똑같이 적용한다.
