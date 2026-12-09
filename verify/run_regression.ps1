@@ -127,7 +127,7 @@ function Invoke-Refresh([string]$st, [string]$wbp, [string]$sd, [string]$qd) {
     $pidFile = Join-Path $sd 'excel.pid'; $logFile = Join-Path $sd 'refresh.log'
     $argv = @('-NoProfile', '-File', ('"{0}"' -f (Join-Path $Here 'refresh_export.ps1')), '-Workbook', ('"{0}"' -f $wbp), '-OutDir', ('"{0}"' -f $qd),
         '-MaxRetry', $MaxRetry, '-PidFile', ('"{0}"' -f $pidFile), '-LogFile', ('"{0}"' -f $logFile))
-    if ($DashExport) { $argv += @('-DashDir', ('"{0}"' -f (Join-Path $sd 'dash'))) }
+    if ($DashExport) { $argv += @('-DashDir', ('"{0}"' -f (Join-Path $sd 'dash')), '-SaveCopyAs', ('"{0}"' -f (Join-Path $sd 'refreshed.xlsx'))) }  # 새로 고친 사본(화면 재계산 확인용)
     $p = Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden
     $t0 = Get-Date
     if (-not $p.WaitForExit($RefreshTimeoutSec * 1000)) {
