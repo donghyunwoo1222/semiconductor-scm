@@ -6,7 +6,7 @@
 
 ```
 python -I verify/spec_calc.py <입력폴더> <출력폴더>        # 종료 코드 0 정상 / 1 불변식 위반 / 2 입력 오류
-python -I verify/test_spec_calc.py                          # 시험 92개 (python -m unittest verify/test_spec_calc.py 도 됨)
+python -I verify/test_spec_calc.py                          # 시험 94개 (python -m unittest verify/test_spec_calc.py 도 됨)
 ```
 
 주의: `python -I -m unittest verify/test_spec_calc.py`는 `-I`가 현재 폴더를 import 경로에서 빼서 `No module named 'verify'`로 실패한다. 시험 파일을 직접 실행하면 된다.

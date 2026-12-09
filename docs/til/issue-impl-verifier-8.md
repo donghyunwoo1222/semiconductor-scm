@@ -24,7 +24,7 @@
 - 셸 heredoc 따옴표 문제로 변이 시험 스크립트가 한 번 깨졌다. 스크립트를 삼중 따옴표로 다시 썼다.
 
 ## 검증 결과
-- `python -I verify/test_spec_calc.py`: 92개 통과(종료 코드 0). `python -I verify/test_gen_data.py`: 29개 통과.
+- `python -I verify/test_spec_calc.py`: 94개 통과(7장 보충 3줄 반영 후)(종료 코드 0). `python -I verify/test_gen_data.py`: 29개 통과.
 - 골든 10상태 전체 표 비교 시험(`test_all_states_full_tables`) 통과 = 기대값 불변.
 - 변이 시험(해당 결정 구현을 임시 사본에서 끄고 시험 실행, 저장소 파일은 건드리지 않음): 13건 중 12건을 시험이 잡았다. 못 잡은 1건(③ Received의 일자 공란 검사 단독 제거)은 `ReceivedQty>0 && 일자 공란` 규칙과 수량 공란·0 규칙이 이미 같은 행을 모두 격리해서 결과가 안 변하는 동치 변이다.
 - 확인하지 못한 것: 쿼리(`pq/`) 결과와의 일치(이 작업은 쿼리를 보지 않는다).

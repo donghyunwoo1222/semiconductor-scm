@@ -984,6 +984,24 @@ class Decisions(Base):
         self.assertEqual(total(out), "15")  # 격리된 Received 안은 재고 풀에도 들어가지 않는다
         self.assertFalse([r for r in out["ResidualSupply"] if r["SupplyID"] in ("OPT-U1", "OPT-U2")])
 
+    def test_d6_option_of_quarantined_event_row_is_q08(self):
+        # 7장 보충: "Events에 없음"은 격리되지 않은 Events 행 기준. EV-B 행이 날짜 오류로 격리되면 EV-B 대응안도 Q08
+        t = golden()
+        find(t, "Events", EventID="EV-B")["InstallDate"] = "12/12/2026"
+        self.assertTrue({("Q08", "EV-B"), ("Q08", "OPT-T")} <= dq(self.run_tables(t)))
+
+    def test_d7_column_map_points_at_absent_optional_column_i02(self):
+        # 7장 보충: ColumnMap의 SourceColumn이 원천 헤더에 없어도 선택 열이면 I02
+        t = golden()
+        inp = os.path.join(self.tmp, "ca_in")
+        write_inputs(t, inp)
+        rewrite_header(inp, "Events", drop=("EventName",))
+        with open(os.path.join(inp, "ColumnMap.csv"), "w", encoding="utf-8", newline="") as f:
+            f.write("TableName,StandardColumn,SourceColumn\nEvents,EventName,Title\n")
+        outp = os.path.join(self.tmp, "ca_out")
+        self.assertEqual(spec_calc.main([inp, outp]), 0)
+        self.assertEqual(rules(read_out(outp), "I02"), {"Events.EventName"})
+
     def test_d6_option_of_done_event_is_not_q08(self):
         t = golden()
         find(t, "Events", EventID="EV-B")["Status"] = "Done"  # Events에는 있다
