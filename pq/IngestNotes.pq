@@ -3,7 +3,7 @@
 // 필수 열이 없으면 fn_ApplyMaps가 전체 실패시키므로 여기서는 선택 열만 본다.
 let
     one = (t as text) as list =>
-        let Opt = List.Transform(List.Select(Record.Field(fn_Specs, t), (c) => not c[R]), (c) => c[N]),
+        let Opt = List.Transform(List.Select(Record.Field(fn_Specs, t), (c) => not c[R] and not Record.HasFields(c, "Q")), (c) => c[N]),
             M = fn_MatchCols(t, Excel.CurrentWorkbook(){[Name = t]}[Content], Opt)
         in List.Transform(Table.ToRecords(Table.SelectRows(M, (m) => m[Header] = null)),
                (m) => {"I02", t, t & "." & m[Col], "선택 열 없음(null로 채움): 원천 열 " & (m[Mapped] ?? m[Col])}),

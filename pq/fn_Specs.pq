@@ -1,12 +1,12 @@
 // 입력 표 열 정의(계약서 5장)를 한 곳에 둔다. prep_*(fn_Prep의 Spec)와 IngestNotes(선택 열 I02 검사)가 같은 목록을 쓴다.
-// 열 정의 [N=열명, K="ID"|"Text"|"Date"|"Int"|"Enum", R=필수 여부, A=허용 값(Enum), C=파싱 실패 코드]. Settings는 fn_Prep을 거치지 않고 Cfg가 읽는다.
+// 열 정의 [N=열명, Q=열은 필수이나 셀은 빈 값 허용(5장 Priority*, 4항 null은 최후순), K="ID"|"Text"|"Date"|"Int"|"Enum", R=필수 여부, A=허용 값(Enum), C=파싱 실패 코드]. Settings는 fn_Prep을 거치지 않고 Cfg가 읽는다.
 [
     Events = {
         [N = "EventID", K = "ID", R = true],
         [N = "EventName", K = "Text", R = false],
         [N = "InstallDate", K = "Date", R = true],
         [N = "Status", K = "Enum", R = true, A = {"Planned", "Confirmed", "Done", "Cancelled"}],
-        [N = "Priority", K = "Int", R = false, C = "BAD_PRIORITY"]
+        [N = "Priority", K = "Int", R = false, Q = true, C = "BAD_PRIORITY"]
     },
     Demand = {
         [N = "DemandID", K = "ID", R = true],

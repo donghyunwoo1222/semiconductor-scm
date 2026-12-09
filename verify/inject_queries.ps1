@@ -32,7 +32,7 @@ if (-not (Test-Path -LiteralPath $WbPath)) { Fail "통합문서 없음: $WbPath"
 $files = @(Get-ChildItem -LiteralPath $PqRoot -Filter *.pq)
 if ($files.Count -eq 0) { Fail "pq 파일 없음: $PqRoot" }
 # 배정 단계(#7) 출력 쿼리: 의존 순서대로 주입하고 모두 시트 표로 적재한다
-$AllocNames = @('OptionActive', 'DemandSorted', 'AvailableNowDetail', 'AvailableNow', 'Allocation', 'LineStatus', 'EventStatus', 'ResidualSupply', 'Kpi', 'OptionBase', 'OptionCompare', 'Breakeven', 'OptionTransition', 'DQ_Rules', 'IngestNotes', 'DQ_Found', 'DQ_Issues', 'LineIncomplete')
+$AllocNames = @('OptionActive', 'DemandSorted', 'AvailableNowDetail', 'AvailableNow', 'Allocation', 'LineStatus', 'EventStatus', 'ResidualSupply', 'Kpi', 'OptionBase', 'OptionCompare', 'Breakeven', 'OptionTransition', 'DQ_Rules', 'IngestNotes', 'DQ_Found', 'DQ_Issues')
 function Order([string]$n) { if ($n -like 'fn_*') { 0 } elseif ($n -eq 'Cfg') { 1 } elseif ($n -like 'prep_*') { 2 } elseif ($n -like 'stg_*') { 3 } elseif ($AllocNames -contains $n) { 5 + [array]::IndexOf($AllocNames, $n) } else { 4 } }
 $queries = @($files | ForEach-Object { [pscustomobject]@{ Name = $_.BaseName; Formula = [IO.File]::ReadAllText($_.FullName, (New-Object Text.UTF8Encoding($false))) } } |
     Sort-Object @{ Expression = { Order $_.Name } }, Name)
