@@ -3,7 +3,9 @@
 실행(저장소 루트에서):
     python -I verify/gen_data.py golden --out data/csv/golden
     python -I verify/gen_data.py alt    --out data/csv/alt
+    python -I verify/gen_data.py alt    --state S3 --out work/alt_S3   # 골든 상태를 대체 스키마로(#13)
     python -I verify/gen_data.py random --seed 1 --out data/csv/random/seed1
+    python -I verify/gen_data.py big    --rows 500 --out work/big/n500  # 성능 측정용(#13)
     python -I verify/gen_data.py all    --out data/csv         # golden + alt + seed 1~10
 
 값의 출처 구분
@@ -156,8 +158,8 @@ def _src_col(table, col):
     return _COL_EXPLICIT.get((table, col), "SRC_" + col.upper())
 
 
-def build_alt():
-    base = build_golden("S0")
+def build_alt(state="S0"):
+    base = build_golden(state)
     out = {}
     for t in DATA_TABLES:
         out[t] = [{_src_col(t, c): ALT_CODES.get((t, c), {}).get(r.get(c, ""), r.get(c, ""))
@@ -205,7 +207,11 @@ def build_random(seed):
         ib.append({"InboundID": "IB-%03d" % (i + 1), "PartID": rng.choice(parts), "CenterID": rng.choice(centers),
                    "OpenQty": str(rng.randint(1, 12)), "ETA": _d(asof, rng.randint(1, 10)),
                    "EtaStatus": rng.choice(["확정", "미확정", "지연이력"]), "Status": "Open"})
-    ib[0].update(ETA="", EtaStatus="미확정")  # ETA 공란
+    # ETA 공란: 주창고 + 수요 있는 자재(p1)의 부족분만큼, 다른 p1 로트는 없게 해 MissingEtaQty가 실제로 계산에 들어가게 한다(#13)
+    ib[0].update(PartID=p1, CenterID=PRIMARY, OpenQty=str(short), ETA="", EtaStatus="미확정")
+    for r in ib[1:5]:
+        if r["PartID"] == p1:
+            r["PartID"] = p4
     ib[1].update(PartID=p3, CenterID=PRIMARY, ETA=nd3, EtaStatus="확정")  # 필요일 == ETA
     ib[5].update(Status="Received", ReceivedQty=ib[5]["OpenQty"], ReceivedDate=_d(asof, -2))
     t["Inbound"] = ib
@@ -252,6 +258,46 @@ def build_random(seed):
     return t
 
 
+def build_big(n, seed=1):
+    """성능 측정용 큰 입력(#13). 수요 n줄(이벤트 n//4, 자재 n//2, 센터 3), 입고 n//2, 반납 n//10, 대응안 n//10.
+    가정값 전부이며 정답은 만들지 않는다. 표준 스키마, Settings는 골든 값."""
+    assert n >= 8
+    rng = random.Random(seed)
+    asof = "2026-12-07"
+    ne, npart = max(4, n // 4), max(8, n // 2)
+    parts = ["PART-%04d" % i for i in range(1, npart + 1)]
+    centers = ["CEN-P", "CEN-S", "CEN-T"]
+    t = copy.deepcopy(GOLDEN_BASE)
+    t["Events"] = [{"EventID": "EV-%04d" % (i + 1), "EventName": "Install %d" % (i + 1),
+                    "InstallDate": _d(asof, rng.randint(3, 30)), "Status": rng.choice(["Planned", "Confirmed"]),
+                    "Priority": str(rng.randint(1, 4))} for i in range(ne)]
+    pairs = set()
+    while len(pairs) < n:  # (이벤트, 자재) 유일(같은 쌍 2줄이면 Q08)
+        pairs.add((rng.randint(1, ne), rng.randint(1, npart)))
+    t["Demand"] = [{"DemandID": "D-%05d" % (i + 1), "EventID": "EV-%04d" % e, "PartID": parts[p - 1],
+                    "Qty": str(rng.randint(1, 15)), "NeedDate": _d(asof, rng.randint(2, 20)), "IsRequired": "Y"}
+                   for i, (e, p) in enumerate(sorted(pairs))]
+    t["Inventory"] = [{"PartID": p, "CenterID": c, "OnHandQty": str(rng.randint(0, 6)), "ReserveQty": "0",
+                       "SnapshotDate": asof} for p in parts for c in centers]
+    t["Inbound"] = [{"InboundID": "IB-%05d" % (i + 1), "PartID": rng.choice(parts),
+                     "CenterID": PRIMARY if rng.random() < 0.8 else rng.choice(centers[1:]),
+                     "OpenQty": str(rng.randint(1, 12)), "ETA": "" if rng.random() < 0.05 else _d(asof, rng.randint(1, 25)),
+                     "EtaStatus": "미확정", "Status": "Open"} for i in range(n // 2)]
+    t["Returns"] = [{"ReturnID": "RET-%05d" % (i + 1), "PartID": rng.choice(parts), "CenterID": PRIMARY,
+                     "Qty": str(rng.randint(1, 5)), "DueDate": _d(asof, rng.randint(-2, 8)),
+                     "InspectionStatus": "Pending"} for i in range(n // 10)]
+    t["CycleCount"] = [{"CountID": "CC-%05d" % (i + 1), "PartID": p, "CenterID": PRIMARY, "CountDate": _d(asof, -1),
+                        "BookQty": "1", "CountQty": "1"} for i, p in enumerate(parts)]
+    dl = sorted(t["Demand"], key=lambda r: r["DemandID"])
+    t["ResponseOptions"] = [
+        {"OptionID": "OPT-%05d" % (i + 1), "EventID": d["EventID"], "PartID": d["PartID"], "OptionType": "Expedite",
+         "Qty": str(rng.randint(1, 10)), "ETA": _d(asof, rng.randint(2, 15)), "EtaStatus": "확정",
+         "ShipDate": _d(asof, 1), "TransportMode": "Air", "TransitDays": "2", "CustomsDays": "1",
+         "AddCost": str(rng.randint(50, 200)), "Status": "Proposed"}
+        for i, d in enumerate(rng.sample(dl, n // 10))]
+    return t
+
+
 # ---- 자체 점검과 쓰기 ----
 def check(tables):
     """열 이름·허용 값·PK 유일·정수·날짜 형식을 assert로 점검한다."""
@@ -294,11 +340,17 @@ def gen_golden(out):
         write_tables(tb, os.path.join(out, s))
 
 
-def gen_alt(out):
-    # 대체 코드는 표준 허용 값과 달라 check 대상이 아님. 헤더는 원천 열 이름(ColumnMap.SourceColumn)
+def gen_alt(out, state="S0"):
+    # state: 골든 상태를 대체 스키마로 바꿔 쓴다(#13, 통합문서 ALT 10상태). 대체 코드는 표준 허용 값과 달라 check 대상이 아님. 헤더는 원천 열 이름(ColumnMap.SourceColumn)
     cols = {t: [_src_col(t, c) for c in COLUMNS[t]] for t in DATA_TABLES}
     cols["ColumnMap"], cols["ValueMap"] = COLUMNS["ColumnMap"], COLUMNS["ValueMap"]
-    write_tables(build_alt(), out, cols)
+    write_tables(build_alt(state), out, cols)
+
+
+def gen_big(n, seed, out):
+    tb = build_big(n, seed)
+    check(tb)
+    write_tables(tb, out)
 
 
 def gen_random(seed, out):
@@ -309,14 +361,18 @@ def gen_random(seed, out):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["golden", "alt", "random", "all"])
+    ap.add_argument("cmd", choices=["golden", "alt", "random", "big", "all"])
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--state", default="S0", help="alt: 골든 상태 S0~S8(대체 스키마로 쓴다)")
+    ap.add_argument("--rows", type=int, default=300, help="big: 수요 줄 수")
     a = ap.parse_args(argv)
     if a.cmd == "golden":
         gen_golden(a.out)
     elif a.cmd == "alt":
-        gen_alt(a.out)
+        gen_alt(a.out, a.state)
+    elif a.cmd == "big":
+        gen_big(a.rows, a.seed, a.out)
     elif a.cmd == "random":
         gen_random(a.seed, a.out)
     else:

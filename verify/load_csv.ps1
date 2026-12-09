@@ -5,13 +5,16 @@ CSV -> SCM 통합문서 입력 표 10개 적재 (이슈 #5, 계약서 5장).
 
 -Create : 새 통합문서를 만든다(같은 경로 파일이 있으면 교체). 없으면 기존 파일의 표 내용만 지우고 다시 쓴다(표는 유지, 멱등).
 종료 코드: 0 성공 / 1 실패(헤더 불일치, 파일 없음, COM 오류 등. 헤더 오류면 파일을 열기 전에 끝나므로 통합문서는 바뀌지 않는다).
+-Alt : 대체 스키마 모드(#13). CSV 헤더(원천 열 이름)를 표 머리글로 쓰고 모든 셀을 텍스트로 적재한다(날짜·정수 변환 없음. 변환은 쿼리가 ColumnMap/ValueMap으로 한다).
+       표준 모드는 표 머리글을 계약서 열 이름으로 다시 써서 대체 스키마 잔재를 지운다.
 날짜는 InvariantCulture 고정 파싱. 변환 실패 값은 원문 텍스트로 적재하고 경고만 낸다(격리는 #6).
 Excel은 숨김으로 띄우고 키 입력은 쓰지 않는다.
 #>
 param(
     [Parameter(Mandatory)][string]$Workbook,
     [Parameter(Mandatory)][string]$CsvDir,
-    [switch]$Create
+    [switch]$Create,
+    [switch]$Alt
 )
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
@@ -44,12 +47,20 @@ $CsvRoot = Resolve-Abs $CsvDir
 # --- 1. Excel을 열기 전에 CSV 10개를 전부 읽고 헤더를 검증한다 ---
 $Data = @{}
 $Warn = 0
-foreach ($t in $Spec.Keys) {
+foreach ($t in @($Spec.Keys)) {
     $f = Join-Path $CsvRoot "$t.csv"
     if (-not (Test-Path -LiteralPath $f)) { Fail "CSV 없음: $f" }
     $head = (Get-Content -LiteralPath $f -Encoding UTF8 -TotalCount 1).TrimStart([char]0xFEFF)
-    $want = ($Spec[$t].Name) -join ','
-    if ($head -ne $want) { Fail "$t.csv 헤더 불일치`n  기대: $want`n  실제: $head" }
+    if ($Alt) {   # 대체 스키마: 열 수만 표준과 같으면 되고 이름은 CSV 헤더 그대로, 종류는 전부 텍스트
+        $hn = @($head -split ',')
+        if ($hn.Count -ne $Spec[$t].Count) { Fail "$t.csv 열 수 불일치(대체 스키마도 열 수는 같아야 한다): 기대 $($Spec[$t].Count), 실제 $($hn.Count)" }
+        if (@($hn | Select-Object -Unique).Count -ne $hn.Count -or @($hn | Where-Object { $_ -eq '' }).Count) { Fail "$t.csv 헤더에 중복·빈 이름: $head" }
+        $Spec[$t] = @($hn | ForEach-Object { [pscustomobject]@{ Name = $_; Kind = 'T' } })
+    }
+    else {
+        $want = ($Spec[$t].Name) -join ','
+        if ($head -ne $want) { Fail "$t.csv 헤더 불일치`n  기대: $want`n  실제: $head" }
+    }
     $rows = @(Import-Csv -LiteralPath $f -Encoding UTF8)
     $cols = $Spec[$t]
     $arr = New-Object 'object[,]' $rows.Count, $cols.Count
@@ -106,13 +117,16 @@ try {
         if ($wb.ReadOnly) { throw "읽기 전용으로 열렸다(다른 Excel이 같은 파일을 열고 있을 수 있음): $WbPath" }
     }
 
-    # 표 존재·헤더 확인(쓰기 전에 전부)
+    # 표 존재 확인 후 머리글을 쓴다(표준 모드 = 계약서 이름, Alt 모드 = CSV 헤더). 쓴 뒤 다시 읽어 같은지 본다(Excel은 중복 이름에 숫자를 붙인다)
     foreach ($t in $Spec.Keys) {
         $lo = $null
         try { $lo = $wb.Worksheets.Item("in_$t").ListObjects.Item($t) } catch {}
         if (-not $lo) { throw "시트 in_$t 또는 표 $t 없음" }
+        if ($lo.ListColumns.Count -ne $Spec[$t].Count) { throw "표 $t 열 수가 다름: 표 $($lo.ListColumns.Count), 기대 $($Spec[$t].Count)" }
+        $ws0 = $lo.Parent
+        for ($c = 0; $c -lt $Spec[$t].Count; $c++) { $h = $ws0.Cells.Item(1, $c + 1); $h.NumberFormat = '@'; $h.Value2 = $Spec[$t][$c].Name }
         $have = (@($lo.HeaderRowRange.Value2) | ForEach-Object { "$_" }) -join ','
-        if ($have -ne (($Spec[$t].Name) -join ',')) { throw "표 $t 헤더가 계약서와 다름: $have" }
+        if ($have -ne (($Spec[$t].Name) -join ',')) { throw "표 $t 머리글을 쓰지 못했다: $have" }
     }
 
     foreach ($t in $Spec.Keys) {
