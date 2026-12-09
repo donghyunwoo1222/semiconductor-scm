@@ -51,7 +51,8 @@ powershell -NoProfile -File verify\add_usage_sheet.ps1 -Workbook work\final\SCM_
 - 손으로: `in_ResponseOptions` 시트에서 OPT-T 행(2행)의 `Status`(T열)를 `Selected`로 고치고 저장 → 모두 새로 고침 → `Dashboard`에서 EV-B 전망이 100%로 바뀌는지 확인.
 - 스크립트로: 작업 사본에 상태 패치를 적용합니다(`verify\states.json`이 패치 원천).
   ```powershell
-  Copy-Item work\final\SCM_Workbench.xlsx work\demo\SCM_Workbench.xlsx   # 폴더가 없으면 먼저 만듦
+  New-Item -ItemType Directory -Force work\demo | Out-Null
+  Copy-Item work\final\SCM_Workbench.xlsx work\demo\SCM_Workbench.xlsx
   powershell -NoProfile -File verify\apply_state.ps1 -Workbook work\demo\SCM_Workbench.xlsx -State S1
   ```
   그 뒤 위처럼 모두 새로 고침. **S0로 되돌리기**: `-State S0`로 같은 명령을 다시 실행(기본 입력 CSV를 다시 적재, 패치 없음)한 뒤 새로 고칩니다.
