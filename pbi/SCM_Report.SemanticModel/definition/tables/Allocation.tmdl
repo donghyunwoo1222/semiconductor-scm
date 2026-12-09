@@ -1,0 +1,71 @@
+table Allocation
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000001
+
+	column PartID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000100
+		summarizeBy: none
+		sourceColumn: PartID
+
+	column DemandID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000101
+		summarizeBy: none
+		sourceColumn: DemandID
+
+	column EventID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000102
+		summarizeBy: none
+		sourceColumn: EventID
+
+	column Stage
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000103
+		summarizeBy: none
+		sourceColumn: Stage
+
+	column SupplyType
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000104
+		summarizeBy: none
+		sourceColumn: SupplyType
+
+	column SupplyID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000105
+		summarizeBy: none
+		sourceColumn: SupplyID
+
+	column AllocQty
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000106
+		summarizeBy: none
+		sourceColumn: AllocQty
+
+	column SupplyEta
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000107
+		summarizeBy: none
+		sourceColumn: SupplyEta
+
+	column OnTime
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000108
+		summarizeBy: none
+		sourceColumn: OnTime
+
+	partition Allocation = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="Allocation", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"PartID", type text}, {"DemandID", type text}, {"EventID", type text}, {"Stage", Int64.Type}, {"SupplyType", type text}, {"SupplyID", type text}, {"AllocQty", Int64.Type}, {"SupplyEta", type nullable date}, {"OnTime", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

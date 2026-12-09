@@ -1,0 +1,78 @@
+table OptionCompare
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000005
+
+	column OptionID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000500
+		summarizeBy: none
+		sourceColumn: OptionID
+
+	column EventID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000501
+		summarizeBy: none
+		sourceColumn: EventID
+
+	column PartID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000502
+		summarizeBy: none
+		sourceColumn: PartID
+
+	column OptionType
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000503
+		summarizeBy: none
+		sourceColumn: OptionType
+
+	column CoversShortfall
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000504
+		summarizeBy: none
+		sourceColumn: CoversShortfall
+
+	column DelayDays
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000505
+		summarizeBy: none
+		sourceColumn: DelayDays
+
+	column MarginDays
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000506
+		summarizeBy: none
+		sourceColumn: MarginDays
+
+	column AddCost
+		dataType: double
+		formatString: 0.00
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000507
+		summarizeBy: none
+		sourceColumn: AddCost
+
+	column TotalCost
+		dataType: double
+		formatString: 0.00
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000508
+		summarizeBy: none
+		sourceColumn: TotalCost
+
+	column Badge
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000509
+		summarizeBy: none
+		sourceColumn: Badge
+
+	partition OptionCompare = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="OptionCompare", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"OptionID", type text}, {"EventID", type text}, {"PartID", type text}, {"OptionType", type text}, {"CoversShortfall", type text}, {"DelayDays", Int64.Type}, {"MarginDays", Int64.Type}, {"AddCost", type nullable number}, {"TotalCost", type nullable number}, {"Badge", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

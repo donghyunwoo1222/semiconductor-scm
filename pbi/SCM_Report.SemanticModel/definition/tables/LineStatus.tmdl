@@ -1,0 +1,93 @@
+table LineStatus
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000002
+
+	column DemandID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000200
+		summarizeBy: none
+		sourceColumn: DemandID
+
+	column EventID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000201
+		summarizeBy: none
+		sourceColumn: EventID
+
+	column PartID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000202
+		summarizeBy: none
+		sourceColumn: PartID
+
+	column Qty
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000203
+		summarizeBy: none
+		sourceColumn: Qty
+
+	column EffectiveNeedDate
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000204
+		summarizeBy: none
+		sourceColumn: EffectiveNeedDate
+
+	column CurrentQty
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000205
+		summarizeBy: none
+		sourceColumn: CurrentQty
+
+	column OnTimeQty
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000206
+		summarizeBy: none
+		sourceColumn: OnTimeQty
+
+	column MissingEtaQty
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000207
+		summarizeBy: none
+		sourceColumn: MissingEtaQty
+
+	column FillCurrent
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000208
+		summarizeBy: none
+		sourceColumn: FillCurrent
+
+	column FillOnTime
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000209
+		summarizeBy: none
+		sourceColumn: FillOnTime
+
+	column LineStatus
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000210
+		summarizeBy: none
+		sourceColumn: LineStatus
+
+	column DataIncomplete
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000211
+		summarizeBy: none
+		sourceColumn: DataIncomplete
+
+	partition LineStatus = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="LineStatus", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"DemandID", type text}, {"EventID", type text}, {"PartID", type text}, {"Qty", Int64.Type}, {"EffectiveNeedDate", type nullable date}, {"CurrentQty", Int64.Type}, {"OnTimeQty", Int64.Type}, {"MissingEtaQty", Int64.Type}, {"FillCurrent", type nullable number}, {"FillOnTime", type nullable number}, {"LineStatus", type text}, {"DataIncomplete", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

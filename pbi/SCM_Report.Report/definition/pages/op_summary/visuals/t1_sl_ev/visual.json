@@ -1,0 +1,60 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t1_sl_ev",
+  "position": {
+    "x": 20,
+    "y": 194,
+    "z": 6,
+    "width": 200,
+    "height": 200,
+    "tabOrder": 6
+  },
+  "visual": {
+    "visualType": "slicer",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "EventStatus"
+                    }
+                  },
+                  "Property": "EventID"
+                }
+              },
+              "queryRef": "EventStatus.EventID",
+              "nativeQueryRef": "EventID"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'EventID'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

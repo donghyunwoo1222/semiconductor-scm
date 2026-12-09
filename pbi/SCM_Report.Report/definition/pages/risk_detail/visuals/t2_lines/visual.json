@@ -1,0 +1,391 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t2_lines",
+  "position": {
+    "x": 240,
+    "y": 74,
+    "z": 3,
+    "width": 1020,
+    "height": 220,
+    "tabOrder": 3
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "DemandID"
+                }
+              },
+              "queryRef": "LineStatus.DemandID",
+              "nativeQueryRef": "DemandID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "EventID"
+                }
+              },
+              "queryRef": "LineStatus.EventID",
+              "nativeQueryRef": "EventID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "PartID"
+                }
+              },
+              "queryRef": "LineStatus.PartID",
+              "nativeQueryRef": "PartID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "Qty"
+                }
+              },
+              "queryRef": "LineStatus.Qty",
+              "nativeQueryRef": "Qty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "EffectiveNeedDate"
+                }
+              },
+              "queryRef": "LineStatus.EffectiveNeedDate",
+              "nativeQueryRef": "EffectiveNeedDate"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "CurrentQty"
+                }
+              },
+              "queryRef": "LineStatus.CurrentQty",
+              "nativeQueryRef": "CurrentQty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "OnTimeQty"
+                }
+              },
+              "queryRef": "LineStatus.OnTimeQty",
+              "nativeQueryRef": "OnTimeQty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "MissingEtaQty"
+                }
+              },
+              "queryRef": "LineStatus.MissingEtaQty",
+              "nativeQueryRef": "MissingEtaQty"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "FillCurrent"
+                }
+              },
+              "queryRef": "LineStatus.FillCurrent",
+              "nativeQueryRef": "FillCurrent"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "FillOnTime"
+                }
+              },
+              "queryRef": "LineStatus.FillOnTime",
+              "nativeQueryRef": "FillOnTime"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "LineStatus"
+                }
+              },
+              "queryRef": "LineStatus.LineStatus",
+              "nativeQueryRef": "LineStatus"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "LineStatus"
+                    }
+                  },
+                  "Property": "DataIncomplete"
+                }
+              },
+              "queryRef": "LineStatus.DataIncomplete",
+              "nativeQueryRef": "DataIncomplete"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "values": [
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Conditional": {
+                      "Cases": [
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "LineStatus"
+                                    }
+                                  },
+                                  "Property": "LineStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'위험'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#F2B8B5'"
+                            }
+                          }
+                        },
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "LineStatus"
+                                    }
+                                  },
+                                  "Property": "LineStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'확인 필요'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#F8DFA0'"
+                            }
+                          }
+                        },
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "LineStatus"
+                                    }
+                                  },
+                                  "Property": "LineStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'비필수 부족'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#FBEFC4'"
+                            }
+                          }
+                        },
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "LineStatus"
+                                    }
+                                  },
+                                  "Property": "LineStatus"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'정상'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#CDE7D2'"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "LineStatus.LineStatus"
+          }
+        },
+        {
+          "properties": {
+            "backColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Conditional": {
+                      "Cases": [
+                        {
+                          "Condition": {
+                            "Comparison": {
+                              "ComparisonKind": 0,
+                              "Left": {
+                                "Column": {
+                                  "Expression": {
+                                    "SourceRef": {
+                                      "Entity": "LineStatus"
+                                    }
+                                  },
+                                  "Property": "DataIncomplete"
+                                }
+                              },
+                              "Right": {
+                                "Literal": {
+                                  "Value": "'Y'"
+                                }
+                              }
+                            }
+                          },
+                          "Value": {
+                            "Literal": {
+                              "Value": "'#F2B8B5'"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "LineStatus.DataIncomplete"
+          }
+        }
+      ]
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'LineStatus [계산] 줄 상태(위험 > 확인 필요 > 비필수 부족 > 정상, Excel 값 그대로)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

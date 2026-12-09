@@ -1,0 +1,44 @@
+table DQ_Issues
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000008
+
+	column RuleID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000800
+		summarizeBy: none
+		sourceColumn: RuleID
+
+	column Severity
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000801
+		summarizeBy: none
+		sourceColumn: Severity
+
+	column TableName
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000802
+		summarizeBy: none
+		sourceColumn: TableName
+
+	column RowKey
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000803
+		summarizeBy: none
+		sourceColumn: RowKey
+
+	column Detail
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000804
+		summarizeBy: none
+		sourceColumn: Detail
+
+	partition DQ_Issues = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="DQ_Issues", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"RuleID", type text}, {"Severity", type text}, {"TableName", type text}, {"RowKey", type text}, {"Detail", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

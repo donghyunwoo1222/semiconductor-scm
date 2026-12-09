@@ -1,0 +1,40 @@
+table EventStatus
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000003
+
+	column EventID
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000300
+		summarizeBy: none
+		sourceColumn: EventID
+
+	column ReadinessCurrent
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000301
+		summarizeBy: none
+		sourceColumn: ReadinessCurrent
+
+	column ReadinessOnTime
+		dataType: double
+		formatString: 0.0000
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000302
+		summarizeBy: none
+		sourceColumn: ReadinessOnTime
+
+	column EventStatus
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000303
+		summarizeBy: none
+		sourceColumn: EventStatus
+
+	partition EventStatus = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="EventStatus", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"EventID", type text}, {"ReadinessCurrent", type nullable number}, {"ReadinessOnTime", type nullable number}, {"EventStatus", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

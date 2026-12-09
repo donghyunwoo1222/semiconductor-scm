@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t1_guide",
+  "position": {
+    "x": 240,
+    "y": 504,
+    "z": 10,
+    "width": 1020,
+    "height": 90,
+    "tabOrder": 10
+  },
+  "visual": {
+    "visualType": "textbox",
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "안내: 준비율 카드·막대는 이벤트 하나 선택을 전제로 한다(여러 개 선택하면 최솟값 의미가 달라진다)."
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "KPI 카드는 PartID 하나를 고르면 그 자재, 고르지 않으면 ALL 행의 값을 읽는다(Kpi 표). 빈 칸은 자료 없음이다."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

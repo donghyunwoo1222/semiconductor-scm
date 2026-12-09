@@ -1,0 +1,60 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t1_kacc",
+  "position": {
+    "x": 270,
+    "y": 74,
+    "z": 2,
+    "width": 240,
+    "height": 110,
+    "tabOrder": 2
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Kpi"
+                    }
+                  },
+                  "Property": "KpiInventoryAccuracy"
+                }
+              },
+              "queryRef": "Kpi.KpiInventoryAccuracy",
+              "nativeQueryRef": "KpiInventoryAccuracy"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'KpiInventoryAccuracy [계산] 재고 정확도'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

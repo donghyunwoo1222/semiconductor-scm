@@ -1,0 +1,12 @@
+model Model
+	culture: ko-KR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+
+ref table Allocation
+ref table LineStatus
+ref table EventStatus
+ref table ResidualSupply
+ref table OptionCompare
+ref table Breakeven
+ref table Kpi
+ref table DQ_Issues

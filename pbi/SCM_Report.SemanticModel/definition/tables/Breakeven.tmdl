@@ -1,0 +1,39 @@
+table Breakeven
+	lineageTag: 6f1d7a10-0001-4000-8000-000000000006
+
+	column OptionLow
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000600
+		summarizeBy: none
+		sourceColumn: OptionLow
+
+	column OptionHigh
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000601
+		summarizeBy: none
+		sourceColumn: OptionHigh
+
+	column PerDay
+		dataType: double
+		formatString: 0.00
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000602
+		summarizeBy: none
+		sourceColumn: PerDay
+
+	column Note
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000603
+		summarizeBy: none
+		sourceColumn: Note
+
+	partition Breakeven = m
+		mode: import
+		source =
+				let
+				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Sheet = Source{[Item="Breakeven", Kind="Sheet"]}[Data],
+				    Typed = Table.TransformColumnTypes(Sheet, {{"OptionLow", type text}, {"OptionHigh", type text}, {"PerDay", type nullable number}, {"Note", type text}}, "en-US")
+				in
+				    Typed
+
+	annotation PBI_ResultLineage = Excel result table, read only

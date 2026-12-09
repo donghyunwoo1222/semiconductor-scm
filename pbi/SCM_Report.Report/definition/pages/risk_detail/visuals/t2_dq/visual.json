@@ -1,0 +1,102 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.13.0/schema.json",
+  "name": "t2_dq",
+  "position": {
+    "x": 20,
+    "y": 574,
+    "z": 6,
+    "width": 1240,
+    "height": 140,
+    "tabOrder": 6
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DQ_Issues"
+                    }
+                  },
+                  "Property": "RuleID"
+                }
+              },
+              "queryRef": "DQ_Issues.RuleID",
+              "nativeQueryRef": "RuleID"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DQ_Issues"
+                    }
+                  },
+                  "Property": "Severity"
+                }
+              },
+              "queryRef": "DQ_Issues.Severity",
+              "nativeQueryRef": "Severity"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DQ_Issues"
+                    }
+                  },
+                  "Property": "RowKey"
+                }
+              },
+              "queryRef": "DQ_Issues.RowKey",
+              "nativeQueryRef": "RowKey"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DQ_Issues"
+                    }
+                  },
+                  "Property": "Detail"
+                }
+              },
+              "queryRef": "DQ_Issues.Detail",
+              "nativeQueryRef": "Detail"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true,
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'경고 레이어 DQ_Issues [계산] (DataIncomplete=Y 줄은 정상으로 보지 않는다)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
