@@ -3,7 +3,7 @@ OPT-01,EV-01,PART-010,Transfer,CEN-S,6,2026-12-10,확정,2026-12-09,Ground,,1,0,
 OPT-02,EV-01,PART-010,Expedite,,8,2026-12-11,확정,2026-12-08,Air,DAP,2,1,83,,,,,,Proposed
 OPT-03,EV-01,PART-010,Reschedule,,0,,,,,,,,35,2026-12-16,2026-12-17,,,,Proposed
 OPT-04,EV-02,PART-003,Transfer,CEN-T,29,2026-12-12,확정,2026-12-09,Ground,DAP,2,1,20,,,,,,Selected
-OPT-05,EV-03,PART-007,Expedite,,1,2026-12-12,확정,2026-12-09,Air,DAP,2,1,90,,,,,,Selected
+OPT-05,EV-03,PART-007,Expedite,,5,2026-12-12,확정,2026-12-09,Air,DAP,2,1,90,,,,,,Selected
 OPT-06,EV-03,PART-007,Expedite,,2,2026-12-12,확정,2026-12-09,Air,DAP,2,1,95,,,,,,Selected
 OPT-07,EV-04,PART-006,Transfer,CEN-S,1,2026-12-06,확정,2026-12-05,Ground,DAP,2,1,15,,,2026-12-06,,,Received
 OPT-08,EV-04,PART-006,Reschedule,,0,,,,,,,,40,2026-12-17,2026-12-18,,,,Selected

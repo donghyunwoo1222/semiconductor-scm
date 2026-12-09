@@ -137,3 +137,37 @@
 ## 시험 중 건드린 PC 설정과 복구
 - 사용자 지역 설정 `Set-Culture`를 시험하다 `LocaleName`이 `en-US`로 어긋났고, 원래 값 `ko-KR`로 복구했다(E5 참고).
 - Excel·Power BI Desktop 프로세스는 시험 후 모두 정리했다.
+
+---
+
+## E5 보충: 지역 설정(ko-KR) 근거와 영어 지역 비교 절차서 (이슈 #13)
+
+시험 PC는 지역 ko-KR이다. 이 프로젝트가 "지역에 따라 값이 달라지지 않는다"고 말하는 근거와, 아직 확인하지 못한 부분, 사용자가 직접 할 영어 지역 비교 절차를 정리한다. **에이전트는 PC 지역 설정을 바꾸지 않는다(이 절은 절차서이고 실행하지 않았다).**
+
+### 지역에 의존하지 않도록 코드에 박아 둔 것(확인한 것)
+| 항목 | 근거(파일) | 비고 |
+|---|---|---|
+| 날짜 파싱 | `pq/fn_ParseDate.pq`: 글자는 `yyyy-MM-dd` 모양(숫자·하이픈 위치)을 먼저 검사하고 `Date.FromText(..., [Format="yyyy-MM-dd", Culture="en-US"])`만 쓴다 | E5 표: 명시 culture는 ko-KR에서 모두 같은 결과 |
+| 정수 파싱 | `pq/fn_ParseInt.pq`: 숫자만 허용하고 `Number.FromText(t, "en-US")` | 천 단위 구분·소수 쉼표는 형식 오류로 격리 |
+| 대문자·숫자→글자 | `Text.Upper(x, "en-US")`, `Number.ToText(x, "G", "en-US")` (`fn_Norm`, `fn_ApplyMaps` 등 13개 파일에서 `en-US` 지정) | 터키어 I 문제 같은 지역별 대문자 규칙을 피한다 |
+| 지역 의존 함수 | `pq/`에서 culture 없는 `Text.From`·`Date.ToText`·`Number.From`·`Date.From` 사용을 검색했으나 없다(`grep` 결과 0건) | 이 검색은 문자열 검색이라 암묵 변환까지 보증하지는 않는다 |
+| 적재 | `verify/load_csv.ps1`: 날짜 `TryParseExact(..., 'yyyy-MM-dd', InvariantCulture)`, 정수 `InvariantCulture`. 대체 스키마는 전부 텍스트 | 셀 서식은 `yyyy-mm-dd`·`0`·`@` 고정 |
+| 내보내기 | `verify/refresh_export.ps1`: 숫자 `ToString('R', InvariantCulture)`, 날짜 `yyyy-MM-dd` | |
+| 검증기·대사 | Python `csv`·`decimal`·`datetime.date.fromisoformat` | 지역 설정을 읽지 않는다 |
+
+### 확인하지 못한 것
+- **시스템 지역을 영어(미국)로 바꿔 적재·쿼리 결과가 같은지**: 시험하지 못했다(E5 본 절 "시스템 지역 전환 시험은 못 함"). 지역 문제의 전형인 `Table.Sort`·`List.Sort`의 텍스트 정렬 규칙(M 기본 비교가 서수인지)은 이 PC에서 en-US 조건으로 확인하지 못했다.
+- 엑셀 표시 언어(UI)와 지역 형식은 다르다. 이 절의 절차는 **지역 형식**(날짜·숫자 표기)만 바꾼다.
+
+### 사용자가 직접 하는 E5 (영어 지역 비교) 절차
+준비: 저장소 루트에서 작업 사본 통합문서가 `work\port\SCM_Workbench.xlsx`에 있어야 한다(`inject_queries.ps1`로 쿼리를 주입한 것). 다른 Excel은 모두 닫는다. 비교는 골든 2상태(S0, S5)와 무작위 seed 2개(1, 5)면 충분하다(약 20분).
+1. **현재 설정 기록**: PowerShell에서 `Get-Culture | Select Name,DisplayName` 과 `(Get-WinUserLanguageList)[0].LanguageTag`, `Get-WinHomeLocation` 결과를 메모한다(복원 때 쓴다).
+2. **ko-KR 기준 실행**:
+   `powershell -NoProfile -File verify\run_regression.ps1 -States S0,S5 -Seeds 1,5 -Workbook work\port\SCM_Workbench.xlsx -OutDir out\locale\ko`
+3. **지역 형식을 영어로**: Windows 설정 `시간 및 언어 > 언어 및 지역 > 지역 형식`을 `영어(미국)`으로 바꾸고 로그아웃 후 다시 로그인한다(에이전트의 이전 시도에서 `Set-Culture`만으로는 새 프로세스에 반영되지 않았다). 새 PowerShell에서 `Get-Culture`가 `en-US`인지 확인한다.
+4. **en-US 실행**: 2번과 같은 명령에서 `-OutDir out\locale\en` 만 바꿔 실행한다.
+5. **비교**: 두 실행의 `summary.csv`에서 (State, Table, Check, Result)가 같은지 본다. 그리고 결과 표 CSV를 직접 비교한다:
+   `python -I verify\reg_compare.py --state S0 --query out\locale\ko\S0\query --spec out\locale\en\S0\query --left-name ko-KR --right-name en-US --label ko-vs-en --out out\locale\cmp_S0.csv` (S5, seed1, seed5도 폴더 이름만 바꿔 같은 방식으로).
+   모두 PASS면 영어 지역에서도 같다. 다르면 어느 표·열인지 `cmp_*.csv`의 Detail을 기록한다.
+6. **복원(꼭)**: 1번에서 적어 둔 값으로 `지역 형식`을 되돌리고 다시 로그인한다. `Get-Culture`가 `ko-KR`인지 확인한다.
+7. 결과(ko-KR 대 en-US 일치 여부, 차이가 있었다면 표·열)를 이 절 끝에 적고 `docs/portability.md`의 "지역 설정" 항목을 갱신한다.

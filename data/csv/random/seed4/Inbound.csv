@@ -1,5 +1,5 @@
 InboundID,PartID,CenterID,OpenQty,ReceivedQty,ETA,EtaStatus,Status,ReceivedDate,TransportMode,Incoterm,TransitDays,CustomsDays,ShipDate
-IB-001,PART-008,CEN-T,5,,,미확정,Open,,,,,,
+IB-001,PART-009,CEN-P,4,,,미확정,Open,,,,,,
 IB-002,PART-001,CEN-P,6,,2026-12-13,확정,Open,,,,,,
 IB-003,PART-004,CEN-P,7,,2026-12-11,지연이력,Open,,,,,,
 IB-004,PART-008,CEN-S,3,,2026-12-13,미확정,Open,,,,,,

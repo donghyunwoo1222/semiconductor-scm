@@ -5,11 +5,13 @@
 
 표마다 `MATCH <표> 행수=N` 또는 `MISMATCH <표> ...`를 출력한다. 모두 MATCH면 종료 코드 0, 하나라도 아니면 1.
 대조 항목: 시트 in_<표>·표 이름·헤더(열 이름과 순서)·행 수·셀 값(날짜는 yyyy-MM-dd로 다시 직렬화)·열 서식.
+-Alt : 대체 스키마 모드(#13). 머리글은 CSV 헤더와 같아야 하고 모든 열이 텍스트('@')이며 셀 값이 CSV 문자열 그대로여야 한다(열 수는 표준과 같아야 한다).
 열 정의는 load_csv.ps1과 일부러 따로 적었다(적재기의 정의가 틀려도 잡기 위해).
 #>
 param(
     [Parameter(Mandatory)][string]$Workbook,
-    [Parameter(Mandatory)][string]$CsvDir
+    [Parameter(Mandatory)][string]$CsvDir,
+    [switch]$Alt
 )
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
@@ -50,16 +52,24 @@ try {
     foreach ($t in $Heads.Keys) {
         $err = New-Object System.Collections.Generic.List[string]
         $names = $Heads[$t] -split ' '
-        $dateCols = @($Dates[$t] -split ' ' | Where-Object { $_ }); $intCols = @($Ints[$t] -split ' ' | Where-Object { $_ })
+        if ($Alt) {
+            $f0 = Join-Path $CsvRoot "$t.csv"
+            if (-not (Test-Path -LiteralPath $f0)) { $err.Add("CSV 없음: $f0") }
+            else { $hn = @((Get-Content -LiteralPath $f0 -Encoding UTF8 -TotalCount 1).TrimStart([char]0xFEFF) -split ','); if ($hn.Count -ne $names.Count) { $err.Add("CSV 열 수 $($hn.Count) (표준 $($names.Count))") } else { $names = $hn } }
+            $dateCols = @(); $intCols = @()
+        }
+        else { $dateCols = @($Dates[$t] -split ' ' | Where-Object { $_ }); $intCols = @($Ints[$t] -split ' ' | Where-Object { $_ }) }
         $lo = $null
         try { $lo = $wb.Worksheets.Item("in_$t").ListObjects.Item($t) } catch {}
         if (-not $lo) { $err.Add("시트 in_$t 또는 표 $t 없음") }
+        elseif ($err.Count) { }
         else {
             $have = @($lo.HeaderRowRange.Value2) | ForEach-Object { "$_" }
             if (($have -join ' ') -ne ($names -join ' ')) { $err.Add("헤더 다름: $($have -join ',')") }
             $f = Join-Path $CsvRoot "$t.csv"
             $csvHead = (Get-Content -LiteralPath $f -Encoding UTF8 -TotalCount 1).TrimStart([char]0xFEFF)
             if ($csvHead -ne ($names -join ',')) { $err.Add("CSV 헤더가 계약서와 다름: $csvHead") }
+            if ($Alt -and $err.Count) { $names = @() }
             $rows = @(Import-Csv -LiteralPath $f -Encoding UTF8)
             $body = $lo.DataBodyRange
             $n = if ($body -eq $null) { 0 } else { $body.Rows.Count }

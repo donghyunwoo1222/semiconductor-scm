@@ -375,6 +375,51 @@ class FileToSpecCalc(unittest.TestCase):
                 self.assertLessEqual({"Q04", "Q06"}, rules, "seed%d DQ %s" % (s, rules))
 
 
+    def test_blank_eta_lot_changes_missing_eta_qty(self):
+        """#13: ETA 공란 로트가 주창고·수요 자재라서 모든 seed에서 MissingEtaQty가 0보다 크다."""
+        with tempfile.TemporaryDirectory() as root:
+            for s in range(1, 11):
+                d, o = os.path.join(root, "i%d" % s), os.path.join(root, "o%d" % s)
+                g.main(["random", "--seed", str(s), "--out", d])
+                self.assertEqual(run_spec(d, o), (0, ""), "seed%d" % s)
+                self.assertGreater(sum(int(r["MissingEtaQty"]) for r in out_rows(o, "LineStatus")), 0, "seed%d" % s)
+
+
+    def test_alt_every_state_equals_standard_state_output(self):
+        """#13: 골든 10상태를 대체 스키마로 바꿔 검증기에 넣으면 표준 스키마 결과와 8개 표가 같다."""
+        with tempfile.TemporaryDirectory() as root:
+            g.gen_golden(os.path.join(root, "gold"))
+            for st in STATES:
+                d, oa, os_ = (os.path.join(root, x + st) for x in ("a", "oa", "os"))
+                self.assertEqual(g.main(["alt", "--state", st, "--out", d]), 0)
+                self.assertEqual(run_spec(d, oa), (0, ""), st)
+                self.assertEqual(run_spec(os.path.join(root, "gold", st), os_), (0, ""), st)
+                self.assertEqual(tree_hash(oa), tree_hash(os_), st)
+
+    def test_big_is_valid_and_runs(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as o:
+            self.assertEqual(g.main(["big", "--rows", "40", "--seed", "2", "--out", d]), 0)
+            self.assertEqual(len(read_dir(d)["Demand"]) - 1, 40)
+            self.assertEqual(run_spec(d, o), (0, ""))
+        a, b = g.build_big(40, 2), g.build_big(40, 2)
+        self.assertEqual(a, b)
+
+
+    def test_active_option_excess_q05_every_seed(self):
+        """#13: 선택된 Expedite가 부족분을 넘기는 경계(Q05 초과 충족)가 모든 seed에 있고 배정은 부족분만큼이다."""
+        with tempfile.TemporaryDirectory() as root:
+            for s in range(1, 11):
+                d, o = os.path.join(root, "i%d" % s), os.path.join(root, "o%d" % s)
+                g.main(["random", "--seed", str(s), "--out", d])
+                self.assertEqual(run_spec(d, o), (0, ""), "seed%d" % s)
+                q5 = [r for r in out_rows(o, "DQ_Issues") if r["RuleID"] == "Q05" and r["RowKey"] == "OPT-05"]
+                self.assertEqual(len(q5), 1, "seed%d" % s)
+                a = [r for r in out_rows(o, "Allocation") if r["SupplyID"] == "OPT-05"]
+                self.assertEqual([r["AllocQty"] for r in a], ["2"], "seed%d" % s)
+                with open(os.path.join(d, "ResponseOptions.csv"), encoding="utf-8", newline="") as f:
+                    self.assertEqual([r["Qty"] for r in csv.DictReader(f) if r["OptionID"] == "OPT-05"], ["5"], "seed%d" % s)
+
+
 class CheckRejects(unittest.TestCase):
     def bad(self, table, row, col, val):
         t = g.build_golden("S0")
