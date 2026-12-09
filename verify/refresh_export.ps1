@@ -6,6 +6,7 @@
 - 백그라운드 새로 고침을 끈다(연결·쿼리 표 BackgroundQuery=False, DisplayAlerts=False). RefreshAll 뒤 CalculateUntilAsyncQueriesDone으로 끝날 때까지 기다린다.
 - Excel이 가끔 내는 HRESULT 0x80040E4E(새 로고침 간헐 오류)는 최대 MaxRetry번 다시 시도하고 시도 횟수·오류를 LogFile에 기록한다. 다른 오류는 바로 실패.
 - 표는 통합문서 시트 이름과 같다. CSV는 UTF-8(BOM 없음), 날짜 yyyy-MM-dd, 숫자는 왕복 형식(R). 빈 셀은 빈 문자열, 오류 셀은 #ERR. 통합문서는 저장하지 않는다.
+- (#13) 새로 고침 전에 결과 표 8개의 셀 내용을 비운다. RefreshAll은 쿼리 오류(예: 필수 열 없음)를 예외로 내지 않고 이전 결과를 그대로 두기 때문에, 비우지 않으면 실패한 새로 고침이 직전 사례의 결과로 "성공"처럼 보인다. 비운 뒤 Kpi 표(항상 ALL 행이 있다)가 비어 있으면 실패로 보고 그 표를 한 번 더 새로 고쳐 오류 메시지를 LogFile에 남긴다.
 - PidFile에 우리가 띄운 Excel PID를 적는다(부모가 시간 초과 때 정리하려고). 끝나면 우리 Excel만 정리한다.
 종료 코드: 0 성공 / 1 실패. LogFile 마지막 줄: RESULT attempts=N retries=K status=OK|FAIL ...
 #>
@@ -28,7 +29,7 @@ function Log([string]$m) { $script:log.Add($m); Write-Output $m }
 function Save-Log { if ($LogFile) { [IO.File]::WriteAllText((Resolve-Abs $LogFile), (($script:log -join "`n") + "`n"), $utf8) } }
 
 Add-Type -Namespace W -Name U3 -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);'
-$xl = $null; $wb = $null; $xlPid = [uint32]0; $code = 0; $attempts = 0; $retries = 0; $status = 'FAIL'
+$xl = $null; $wb = $null; $xlPid = [uint32]0; $code = 0; $kpiRows = -1; $attempts = 0; $retries = 0; $status = 'FAIL'
 try {
     if (-not (Test-Path -LiteralPath $WbPath)) { throw "통합문서 없음: $WbPath" }
     $xl = New-Object -ComObject Excel.Application
@@ -38,6 +39,9 @@ try {
     $wb = $xl.Workbooks.Open($WbPath)
     foreach ($c in @($wb.Connections | ForEach-Object { $_ })) { try { $c.OLEDBConnection.BackgroundQuery = $false } catch {} }
     foreach ($ws in @($wb.Worksheets | ForEach-Object { $_ })) { foreach ($lo in @($ws.ListObjects | ForEach-Object { $_ })) { try { $lo.QueryTable.BackgroundQuery = $false } catch {} } }
+
+    # 이전 결과 비우기(위 설명). 표 안의 빈 행은 내보내기에서 건너뛴다
+    foreach ($n in $Tables) { try { $b = $wb.Worksheets.Item($n).ListObjects.Item(1).DataBodyRange; if ($b) { [void]$b.ClearContents() } } catch {} }
 
     # RefreshAll. 0x80040E4E는 다시 시도한다(이월 항목: 간헐 오류 원인은 확인하지 못했고 재시도로만 처리한다).
     while ($true) {
@@ -76,9 +80,15 @@ try {
             if ($r -eq 1 -or $any) { $lines.Add(($cells -join ',')); if ($r -gt 1) { $rows++ } }
         }
         [IO.File]::WriteAllText((Join-Path $Out "$n.csv"), (($lines -join "`n") + "`n"), $utf8)
+        if ($n -eq 'Kpi') { $kpiRows = $rows }
         Log ("export {0} rows={1}" -f $n, $rows)
     }
     if ($errCells -gt 0) { throw "내보낸 표에 오류 셀 $errCells 개(#ERR)" }
+    if ($kpiRows -eq 0) {
+        $why = ''
+        try { [void]$wb.Worksheets.Item('Kpi').ListObjects.Item(1).QueryTable.Refresh($false) } catch { $why = $_.Exception.Message -replace '\s+', ' ' }
+        throw "새로 고침 실패: Kpi 표가 비었다(쿼리 오류로 결과가 만들어지지 않음). $why"
+    }
     $status = 'OK'
 }
 catch { Log "FAIL: $($_.Exception.Message) @ line $($_.InvocationInfo.ScriptLineNumber)"; $code = 1 }

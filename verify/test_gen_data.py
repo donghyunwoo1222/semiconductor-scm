@@ -405,6 +405,19 @@ class FileToSpecCalc(unittest.TestCase):
         self.assertEqual(a, b)
 
 
+    def test_active_option_excess_q05_every_seed(self):
+        """#13: 선택된 Expedite가 부족분을 넘기는 경계(Q05 초과 충족)가 모든 seed에 있고 배정은 부족분만큼이다."""
+        with tempfile.TemporaryDirectory() as root:
+            for s in range(1, 11):
+                d, o = os.path.join(root, "i%d" % s), os.path.join(root, "o%d" % s)
+                g.main(["random", "--seed", str(s), "--out", d])
+                self.assertEqual(run_spec(d, o), (0, ""), "seed%d" % s)
+                q5 = [r for r in out_rows(o, "DQ_Issues") if r["RuleID"] == "Q05" and r["RowKey"] == "OPT-05"]
+                self.assertEqual(len(q5), 1, "seed%d" % s)
+                a = [r for r in out_rows(o, "Allocation") if r["SupplyID"] == "OPT-05"]
+                self.assertEqual([r["AllocQty"] for r in a], ["2"], "seed%d" % s)
+
+
 class CheckRejects(unittest.TestCase):
     def bad(self, table, row, col, val):
         t = g.build_golden("S0")

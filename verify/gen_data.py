@@ -197,8 +197,11 @@ def build_random(seed):
     t["Inventory"] = inv
     onhand_p1 = next(int(r["OnHandQty"]) for r in inv if r["PartID"] == p1 and r["CenterID"] == PRIMARY)
     short = rng.randint(2, 8)  # 부족분 >= 2 이어야 sh-1 >= 1
+    onhand_p3 = next(int(r["OnHandQty"]) for r in inv if r["PartID"] == p3 and r["CenterID"] == PRIMARY)
+    # EV-03/p3 부족분을 2로 고정(#13): 선택된 Expedite OPT-05(수량 5)가 부족분을 넘겨 "활성 안 초과 충족"(Q05, 배정 min)이 생긴다.
+    # randint는 값을 쓰지 않아도 호출해 난수열(다른 값)을 그대로 둔다.
     dem = [("EV-01", p1, onhand_p1 + short, nd0), ("EV-02", p2, rng.randint(1, 15), nd0),
-           ("EV-03", p3, rng.randint(1, 15), nd3), ("EV-04", p4, rng.randint(1, 15), nd4),
+           ("EV-03", p3, rng.randint(1, 15) and onhand_p3 + 2, nd3), ("EV-04", p4, rng.randint(1, 15), nd4),
            ("EV-03", x1, rng.randint(1, 15), nd3), ("EV-04", x2, rng.randint(1, 15), nd4)]
     t["Demand"] = [{"DemandID": "D-%02d" % (i + 1), "EventID": e, "PartID": p, "Qty": str(q),
                     "NeedDate": n, "IsRequired": "Y"} for i, (e, p, q, n) in enumerate(dem)]
@@ -246,7 +249,7 @@ def build_random(seed):
         dict(ex, OptionID="OPT-04", EventID="EV-02", PartID=p2, OptionType="Transfer", SourceCenterID="CEN-T",
              Qty=str(avail[(p2, "CEN-T")] + 2), AddCost="20", TransportMode="Ground"),
         # Q06: 같은 (이벤트, 자재)에 같은 계열(Expedite) 활성 2건
-        dict(ex, OptionID="OPT-05", EventID="EV-03", PartID=p3, OptionType="Expedite", Qty="1", AddCost="90"),
+        dict(ex, OptionID="OPT-05", EventID="EV-03", PartID=p3, OptionType="Expedite", Qty="5", AddCost="90"),
         dict(ex, OptionID="OPT-06", EventID="EV-03", PartID=p3, OptionType="Expedite", Qty="2", AddCost="95"),
         # Received 이관(재고 풀로 들어가는 안)
         dict(ex, OptionID="OPT-07", EventID="EV-04", PartID=p4, OptionType="Transfer", SourceCenterID="CEN-S",

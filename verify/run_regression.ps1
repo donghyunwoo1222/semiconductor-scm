@@ -215,7 +215,7 @@ if ($Parallel -gt 1 -and -not $QueryCsvRoot) {
         Copy-Item -LiteralPath $Wb -Destination (Join-Path $wd 'wb\SCM_Workbench.xlsx')
         $argv = @('-NoProfile', '-File', ('"{0}"' -f $PSCommandPath), '-States', ($grp -join ','), '-Workbook', ('"{0}"' -f (Join-Path $wd 'wb\SCM_Workbench.xlsx')), '-OutDir', ('"{0}"' -f (Join-Path $wd 'out')),
             '-CsvRoot', ('"{0}"' -f $Csv), '-StatesJson', ('"{0}"' -f $Sj), '-Golden', ('"{0}"' -f $Gj), '-SpecScript', ('"{0}"' -f $Spec), '-RefreshTimeoutSec', $RefreshTimeoutSec, '-MaxRetry', $MaxRetry, '-Python', $Python)
-        if ($DirMap.Count) { $argv += @('-DataDirs', ('"{0}"' -f (($DirMap.Values | Sort-Object) -join ','))) }
+        $mine = @($grp | Where-Object { $DirMap.ContainsKey($_) } | ForEach-Object { $DirMap[$_] }); if ($mine.Count) { $argv += @('-DataDirs', ('"{0}"' -f ($mine -join ','))) }   # 작업자에게는 자기 몫의 폴더만
         $procs += Start-Process -FilePath 'powershell' -ArgumentList $argv -PassThru -WindowStyle Hidden
     }
     foreach ($p in $procs) { $p.WaitForExit() }
