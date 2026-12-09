@@ -1,5 +1,5 @@
 // Demand 준비 단계: 파싱 + 격리 사유(_E) 부여(PK 중복, (EventID,PartID) 중복, Qty<=0, 참조 오류).
-// 참조 기준: EventID는 prep_Events의 유효 행, PartID는 prep_Inventory의 유효 행(어느 센터든).
+// 참조 기준: EventID는 prep_Events의 유효 행, PartID는 Demand를 뺀 입력 표 5개(Inventory·Inbound·Returns·CycleCount·ResponseOptions)의 PartID 합집합(격리 행 포함, 결정 5).
 let
     Base = fn_Prep("Demand", {
         [N = "DemandID", K = "ID", R = true],
@@ -10,7 +10,7 @@ let
         [N = "IsRequired", K = "Enum", R = true, A = {"Y", "N"}]
     }, {"DemandID"}),
     EvOk = Table.Column(Table.SelectRows(prep_Events, (r) => List.IsEmpty(r[_E])), "EventID"),
-    PartOk = Table.Column(Table.SelectRows(prep_Inventory, (r) => List.IsEmpty(r[_E])), "PartID"),
+    PartOk = List.Buffer(List.RemoveNulls(List.Combine(List.Transform({prep_Inventory, prep_Inbound, prep_Returns, prep_CycleCount, prep_ResponseOptions}, (t) => Table.Column(t, "PartID"))))),
     DupPk = fn_DupKeys(Base, {"DemandID"}),
     DupLine = fn_DupKeys(Base, {"EventID", "PartID"}),
     lineKey = (r as record) as nullable text => if r[EventID] = null or r[PartID] = null then null else r[EventID] & "|" & r[PartID],
