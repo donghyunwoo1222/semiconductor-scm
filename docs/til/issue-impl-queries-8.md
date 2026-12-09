@@ -70,3 +70,12 @@
 ## 다음
 - 검증기(`verify/spec_calc.py`)가 8결정을 반영하면 C1·C2·C3·C7과 골든 전체를 다시 대조한다(아래 남은 것 참조).
 - `LineStatus.DataIncomplete`를 `LineIncomplete`와 합칠지 결정.
+
+## 후속 작업 (검증기 PR #39 병합 후)
+- `origin/main`을 브랜치에 병합(충돌 없음).
+- **DataIncomplete를 `LineStatus` 한 곳으로**: 계약서 7장이 이름 붙인 `LineStatus` 표의 `DataIncomplete` 열이 직접 계산한다. Quarantine의 모든 표 격리 행(Demand 포함)과 같은 EventID 또는 같은 PartID인 줄, 그리고 `OptionTransition`(상태 전이 위반 Q08)이 걸린 (이벤트, 자재) 줄이 Y. 순환 없음(`OptionTransition`은 `LineStatus`를 읽지 않는다). `LineIncomplete.pq`는 삭제하고 `inject_queries.ps1` 목록에서도 뺐다. `EventStatus`에는 DataIncomplete 열이 없어 전파할 곳이 없다. 버린 대안: LineIncomplete를 남기고 LineStatus가 그것을 읽는 것(이름이 둘이라 헷갈림).
+- **Events.Priority 열 필수화**: `fn_Specs`의 열 정의에 `Q=true`(열은 필수, 셀은 빈 값 허용)를 더해 `fn_Prep`이 필수 열 목록에 포함시킨다. 열이 없으면 "필수 열 없음: Events.Priority" 전체 실패, 셀이 비면 5장 4항대로 최후순(격리 아님). `R=true`로 바꾸면 빈 셀이 격리돼 버려서 `Q` 표시를 따로 뒀다. `IngestNotes`는 `Q` 열을 선택 열로 보지 않는다.
+- 재실행(새 검증기, 출력 폴더 비움, 재시도 0회): 골든 S0~S8(S7a·S7b 포함)과 alt는 변경 전(main) 대비 8개 결과 표 동일(차이는 `DQ_Rules`의 I02 행과 새 표 `IngestNotes`뿐), 검증기와 8개 결과 표 차이 0. 사례 C1·C2·C3·C5·C6·C7·C10 차이 0(문자열 그대로, 숫자 열만 0.00005 오차, `DQ_Issues.Detail` 제외). C8은 I02 3건 기대와 일치(CSV로 표현할 수 없어 검증기 대조 아님), C9(통합문서에서 Priority 열 삭제)는 새로 고침 전체 실패 "필수 열 없음: Events.Priority".
+- C4는 EventStatus 1건 차이가 남는다: 줄이 모두 격리된 이벤트(EV-B)의 상태를 쿼리는 `자료 없음`, 검증기는 빈 값으로 낸다. 원인은 계약서가 이 값을 정하지 않아 쿼리는 프로젝트 규칙("데이터 없으면 자료 없음")과 #8의 제안값을, 검증기는 README 해석 12(빈 값)를 따른 것이다. 결정이 필요해 바꾸지 않았다.
+- 새 사례 C10(Reschedule이 Shipped, 전이 위반 Q08): D-03이 DataIncomplete=Y로 검증기와 일치.
+- 위 "남은 것"의 LineStatus.DataIncomplete 항목과 "검증기 미반영" 항목은 해소됐다.
