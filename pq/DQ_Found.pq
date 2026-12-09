@@ -1,6 +1,6 @@
 // 규칙별 위반 후보 행 {RuleID, TableName, RowKey, Detail}(중복·정렬·심각도는 DQ_Issues가 한다). 임계값은 Cfg(AsOfDate, ToleranceQty)만 쓴다.
 // 범위 해석(계약서에 명시 없음, TIL 기록): Q01은 Open 입고와 취소·거절 아닌 Transfer/Expedite, Q04는 Selected·Shipped Transfer(Received 이관 자체는 제외, 8장), Q01·Q09·Q10은 센터 구분 없이 입력 표 전체,
-// Q07은 6.2 가산 후보(주창고, AvailableNowDetail), I01은 이벤트와 연결된 Received 대응안만(Inbound는 이벤트 연결 없음).
+// Q07은 6.2 가산 후보(주창고, AvailableNowDetail)와 미래 스냅샷 Inventory 행, I01은 이벤트와 연결된 Received 대응안만(Inbound는 이벤트 연결 없음).
 let
     Asof = Cfg[AsOfDate],
     Tol = Cfg[ToleranceQty],
@@ -53,6 +53,10 @@ let
     Q07 = List.Transform(Table.ToRecords(Table.SelectRows(AvailableNowDetail, (d) => d[SourceType] <> "OnHand" and d[DateUsed] <> null and (d[Reason] = "FUTURE" or d[Reason] = "BEFORE_SNAPSHOT"))),
               (d) => {"Q07", TblOf(d[SourceType]), d[SourceID], if d[Reason] = "FUTURE" then "일자 " & fmt(d[DateUsed]) & " > AsOfDate " & fmt(Asof) & " (미래 입고, 가산 안 함)" else "일자 " & fmt(d[DateUsed]) & " ≤ SnapshotDate (이미 재고 포함 가능성, 가산 안 함)"}),
 
+    // Q07(미래 스냅샷): 격리되지 않은 Inventory 행 중 SnapshotDate > AsOfDate. stg_Inventory가 최신 선택에서 뺀다(결정 2). RowKey는 prep_Inventory의 PK 키.
+    Q07s = List.Transform(Table.ToRecords(Table.SelectRows(prep_Inventory, (r) => List.IsEmpty(r[_E]) and r[SnapshotDate] > Asof)),
+              (i) => {"Q07", "Inventory", i[_K], "SnapshotDate " & fmt(i[SnapshotDate]) & " > AsOfDate " & fmt(Asof) & " (미래 스냅샷, 최신 선택에서 제외)"}),
+
     // Q09: 검사 대기 반납의 DueDate가 AsOfDate보다 이전(오늘은 해당 없음).
     Q09 = List.Transform(Table.ToRecords(Table.SelectRows(stg_Returns, (r) => r[InspectionStatus] = "Pending" and r[DueDate] <> null and r[DueDate] < Asof)),
               (r) => {"Q09", "Returns", r[ReturnID], "검사 대기, DueDate " & fmt(r[DueDate]) & " < AsOfDate " & fmt(Asof)}),
@@ -73,6 +77,6 @@ let
     Q08 = List.Transform(Table.ToRecords(Quarantine), (q) => {"Q08", q[TableName], q[RowKey] ?? "", q[Detail]})
         & List.Transform(Table.ToRecords(OptionTransition), (t) => {"Q08", t[TableName], t[RowKey], t[Detail]}),
 
-    All = Q01 & Q02 & Q04 & Q05a & Q05b & Q06 & Q07 & Q08 & Q09 & Q10 & I01
+    All = Q01 & Q02 & Q04 & Q05a & Q05b & Q06 & Q07 & Q07s & Q08 & Q09 & Q10 & I01
 in
     Table.FromRows(All, type table [RuleID = text, TableName = text, RowKey = text, Detail = text])
