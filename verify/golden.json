@@ -1,0 +1,836 @@
+{
+ "verified": false,
+ "source": "docs/P0_설계계약서.md 9.2 표와 9.3 검산 기록을 옮긴 것. 사용자 직접 검산 서명 전이라 verified=false(동결 전 값)",
+ "format": "states.<상태>.<결과 표> = {rows: [대사 키 열 + 비교 열], complete: 골든 밖 쿼리 행을 초과로 볼지}. 비교 규칙은 reg_compare.py(비율 4자리 반올림). 9.2가 B를 적지 않은 S7a·S7b는 B 줄을 넣지 않았다.",
+ "states": {
+  "S0": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "0.5",
+      "LineStatus": "위험"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "0.5",
+      "EventStatus": "위험"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "0"
+     }
+    ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "TotalCost": "35"
+     },
+     {
+      "OptionID": "OPT-E",
+      "TotalCost": "120"
+     },
+     {
+      "OptionID": "OPT-R",
+      "TotalCost": "140",
+      "DelayDays": "3"
+     }
+    ]
+   },
+   "Breakeven": {
+    "rows": [
+     {
+      "OptionLow": "OPT-R",
+      "OptionHigh": "OPT-E",
+      "PerDay": "13.33"
+     }
+    ]
+   },
+   "Kpi": {
+    "rows": [
+     {
+      "Metric": "KpiFillCurrent",
+      "Scope": "PART-001",
+      "Value": "0.75"
+     }
+    ]
+   }
+  },
+  "S1": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "5"
+     }
+    ]
+   }
+  },
+  "S2": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "0.5",
+      "LineStatus": "위험"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "0.5",
+      "EventStatus": "위험"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "5"
+     }
+    ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "DelayDays": "1",
+      "MarginDays": "-1",
+      "Badge": "지연"
+     }
+    ]
+   },
+   "Breakeven": {
+    "rows": [
+     {
+      "OptionLow": "OPT-T",
+      "OptionHigh": "OPT-E",
+      "PerDay": "85"
+     }
+    ]
+   }
+  },
+  "S3": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     },
+     {
+      "RuleID": "Q09",
+      "RowKey": "RET-001"
+     },
+     {
+      "RuleID": "I01",
+      "RowKey": "OPT-T"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "5"
+     },
+     {
+      "SupplyType": "Stock",
+      "SupplyID": "PART-001",
+      "TotalQty": "20"
+     }
+    ]
+   }
+  },
+  "S4": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "1",
+      "LineStatus": "정상",
+      "EffectiveNeedDate": "2026-12-14"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "0"
+     }
+    ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-R",
+      "DelayDays": "3"
+     }
+    ]
+   }
+  },
+  "S5": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "5"
+     }
+    ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-E",
+      "MarginDays": "0",
+      "Badge": "여유 부족"
+     }
+    ]
+   }
+  },
+  "S6": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "0.5",
+      "LineStatus": "확인 필요"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "0.5",
+      "EventStatus": "확인 필요"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q01",
+      "RowKey": "OPT-T"
+     },
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "5"
+     }
+    ]
+   }
+  },
+  "S7a": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Stock",
+      "SupplyID": "PART-002",
+      "TotalQty": "4"
+     }
+    ]
+   }
+  },
+  "S7b": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Stock",
+      "SupplyID": "PART-002",
+      "TotalQty": "6"
+     }
+    ]
+   }
+  },
+  "S8": {
+   "LineStatus": {
+    "rows": [
+     {
+      "DemandID": "D-01",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-03",
+      "FillCurrent": "0.6667",
+      "FillOnTime": "0.6667",
+      "LineStatus": "위험"
+     },
+     {
+      "DemandID": "D-04",
+      "FillCurrent": "1",
+      "FillOnTime": "1",
+      "LineStatus": "정상"
+     },
+     {
+      "DemandID": "D-02",
+      "FillCurrent": "0.5",
+      "FillOnTime": "0.5",
+      "LineStatus": "위험"
+     }
+    ]
+   },
+   "EventStatus": {
+    "rows": [
+     {
+      "EventID": "EV-A",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-C",
+      "ReadinessCurrent": "0.6667",
+      "ReadinessOnTime": "0.6667",
+      "EventStatus": "위험"
+     },
+     {
+      "EventID": "EV-D",
+      "ReadinessCurrent": "1",
+      "ReadinessOnTime": "1",
+      "EventStatus": "정상"
+     },
+     {
+      "EventID": "EV-B",
+      "ReadinessCurrent": "0.5",
+      "ReadinessOnTime": "0.5",
+      "EventStatus": "위험"
+     }
+    ]
+   },
+   "DQ_Issues": {
+    "complete": true,
+    "rows": [
+     {
+      "RuleID": "Q02",
+      "RowKey": "CC-2"
+     },
+     {
+      "RuleID": "Q04",
+      "RowKey": "OPT-T"
+     }
+    ]
+   },
+   "ResidualSupply": {
+    "rows": [
+     {
+      "SupplyType": "Inbound",
+      "SupplyID": "IB-001",
+      "ResidualQty": "0"
+     }
+    ]
+   }
+  }
+ }
+}

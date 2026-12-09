@@ -624,7 +624,8 @@ def compute(c, S, dq):
     for eid in sorted(active):
         ml = [l for l in lines if l["EventID"] == eid]
         req = [l for l in ml if l["IsRequired"] == "Y"]
-        worst = max((ls[l["DemandID"]][0] for l in ml), key=RANK.get) if ml else ""
+        # C4(이슈 #12): 유효 줄이 하나도 없으면 빈 값이 아니라 "자료 없음"(프로젝트 규칙, 계약서 6.4). 쿼리와 같은 값
+        worst = max((ls[l["DemandID"]][0] for l in ml), key=RANK.get) if ml else "자료 없음"
         ev_rows.append(dict(
             EventID=eid,
             ReadinessCurrent=min((ratio(ls[l["DemandID"]][1], l["Qty"]) for l in req), default=None),
@@ -820,7 +821,7 @@ def check_invariants(res):
         seen.add(k)
     for r in res["EventStatus"]:
         sts = ls_status.get(r["EventID"], [])
-        want = max(sts, key=RANK.get) if sts else ""
+        want = max(sts, key=RANK.get) if sts else "자료 없음"  # C4: 줄이 없으면 "자료 없음"
         if r["EventStatus"] != want:
             v.append(f"불변식6 {r['EventID']}: EventStatus {r['EventStatus']!r} != 줄 중 최악 {want!r}")
     return v

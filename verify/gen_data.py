@@ -7,7 +7,7 @@
     python -I verify/gen_data.py all    --out data/csv         # golden + alt + seed 1~10
 
 값의 출처 구분
-- 계약서(docs/P0_설계계약서.md) 9.1·9.2에서 가져온 값: GOLDEN_BASE, STATE_PATCHES. 계약서가 바뀌면 이 두 상수만 고친다.
+- 계약서(docs/P0_설계계약서.md) 9.1·9.2에서 가져온 값: GOLDEN_BASE(이 파일), 상태 패치(verify/states.json). 계약서가 바뀌면 이 둘만 고친다.
 - 가정값(계약서에 없음): CycleCount CC-2·CC-3의 CountDate=2026-12-06, Settings.Note 공란,
   OPT-R의 EtaStatus 공란, 대체 스키마의 열 이름·코드(SRC_*, PLN 등), 무작위 데이터의 모든 수치.
 - 이 파일은 결과(기대값)를 계산하지 않는다. 입력만 만든다.
@@ -18,6 +18,7 @@ import argparse
 import copy
 import csv
 import datetime as dt
+import json
 import os
 import random
 import re
@@ -110,22 +111,11 @@ GOLDEN_BASE = {
     "ColumnMap": [], "ValueMap": [],
 }
 
-# ---- 계약서 9.2 상태 패치. (표, 행 키, 열, 새 값) 목록. 키 열은 PK 첫 열(Settings는 Key). 값 열은 Settings만 Value ----
+# ---- 계약서 9.2 상태 패치: 단일 원천은 verify/states.json (이슈 #12). 형식: 상태 -> [표, 행 키, 열, 새 값] 목록.
+# 키 열은 PK 첫 열(Settings는 Key), 값 열은 Settings만 Value. apply_state.ps1(워크북 패치)도 같은 파일을 읽는다 ----
 _O = "ResponseOptions"
-STATE_PATCHES = {
-    "S0": [],
-    "S1": [(_O, "OPT-T", "Status", "Selected")],
-    "S2": [(_O, "OPT-T", "Status", "Selected"), (_O, "OPT-T", "ETA", "2026-12-12")],
-    "S3": [("Settings", "AsOfDate", "Value", "2026-12-12"), (_O, "OPT-T", "Status", "Received"),
-           (_O, "OPT-T", "ETA", "2026-12-12"), (_O, "OPT-T", "ReceivedDate", "2026-12-12")],
-    "S4": [(_O, "OPT-R", "Status", "Selected")],
-    "S5": [(_O, "OPT-E", "Status", "Selected")],
-    "S6": [(_O, "OPT-T", "Status", "Selected"), (_O, "OPT-T", "ETA", ""), (_O, "OPT-T", "ShipDate", "")],
-    "S7a": [],
-    "S7b": [("Settings", "AsOfDate", "Value", "2026-12-08"),
-            ("Returns", "RET-001", "InspectionStatus", "Passed"), ("Returns", "RET-001", "PassedDate", "2026-12-08")],
-    "S8": [(_O, "OPT-T", "Status", "Selected"), (_O, "OPT-T", "Qty", "6")],
-}
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "states.json"), encoding="utf-8") as _f:
+    STATE_PATCHES = {s: [tuple(p) for p in v] for s, v in json.load(_f).items()}
 
 
 def apply_patch(tables, patch):
