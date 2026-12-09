@@ -56,7 +56,7 @@ ETA_STATUS = {"확정": "확정", "미확정": "미확정", "지연이력": "지
 OPT_TYPE = {"TRANSFER": "Transfer", "EXPEDITE": "Expedite", "RESCHEDULE": "Reschedule"}
 OPT_STATUS = {k.upper(): k for k in ("Proposed", "Selected", "Shipped", "Received", "Rejected", "Cancelled")}
 SEVERITY = {"Q01": "경고", "Q02": "경고", "Q04": "오류", "Q05": "경고", "Q06": "오류", "Q07": "경고", "Q08": "오류",
-            "Q09": "경고", "Q10": "경고", "I01": "정보"}
+            "Q09": "경고", "Q10": "경고", "I01": "정보", "I02": "정보"}
 RANK = {"정상": 0, "비필수 부족": 1, "확인 필요": 2, "위험": 3}
 ACTIVE_DELIVERY = ("Selected", "Shipped", "Received")  # 6.6 활성 상태
 ZERO = Decimal(0)
@@ -141,8 +141,24 @@ def read_csv(path):
     return head, body
 
 
+def norm(h):
+    return h.strip().casefold()
+
+
+def canon(head, rows, cols, rename=None):
+    """원천 헤더를 표준 열 이름으로 바꾼다(7장 결정 7): 앞뒤 공백·대소문자 무시.
+    rename = {표준열: 원천열}(ColumnMap). 표준 열이 이미 있으면 매핑하지 않는다."""
+    std = {norm(c): c for c in cols}
+    present = {norm(h) for h in head}
+    via = {norm(r): std.get(norm(s), s.strip()) for s, r in (rename or {}).items()
+           if norm(s) not in present and norm(r) in present}
+    ren = {h: via.get(norm(h)) or std.get(norm(h), h) for h in head}
+    return list(ren.values()), [{ren.get(k, k): v for k, v in r.items()} for r in rows]
+
+
 def load_raw(folder):
-    """표별 (행 목록). ColumnMap으로 열 이름을, ValueMap으로 값을 표준으로 바꾼다."""
+    """표별 (행 목록). ColumnMap으로 열 이름을, ValueMap으로 값을 표준으로 바꾼다.
+    tables["_i02"]: 원천에 통째로 없는 선택 열 (표, 열) 목록(8장 I02)."""
     raw = {}
     for name, (cols, req) in SCHEMA.items():
         path = os.path.join(folder, name + ".csv")
@@ -153,34 +169,32 @@ def load_raw(folder):
             raise InputError(f"파일 없음: {path}")
         raw[name] = read_csv(path)
     for name in OPTIONAL_FILES:
-        head, rows = raw[name]
-        if rows or head:
+        if os.path.isfile(os.path.join(folder, name + ".csv")):
+            head, rows = canon(*raw[name], SCHEMA[name][0])
+            raw[name] = (head, rows)
             miss = [c for c in SCHEMA[name][1] if c not in head]
-            if miss and os.path.isfile(os.path.join(folder, name + ".csv")):
+            if miss:
                 raise InputError(f"{name}.csv 필수 열 없음: {miss}")
     colmap = defaultdict(dict)
     for r in raw["ColumnMap"][1]:
         colmap[r["TableName"].strip().upper()][r["StandardColumn"].strip()] = r["SourceColumn"].strip()
     valmap = defaultdict(dict)
     for r in raw["ValueMap"][1]:
-        valmap[(r["TableName"].strip().upper(), r["Column"].strip())][r["SourceValue"].strip().upper()] = \
-            r["StandardValue"].strip()
-    tables = {}
+        valmap[(r["TableName"].strip().upper(), norm(r["Column"]))][r["SourceValue"].strip().upper()] =             r["StandardValue"].strip()
+    tables, i02 = {}, []
     for name, (cols, req) in SCHEMA.items():
         if name in OPTIONAL_FILES:
             continue
-        head, rows = raw[name]
-        for std, src in colmap.get(name.upper(), {}).items():
-            if std not in head and src in head:
-                head = [std if h == src else h for h in head]
-                rows = [{(std if k == src else k): v for k, v in r.items()} for r in rows]
+        head, rows = canon(*raw[name], cols, colmap.get(name.upper(), {}))
         miss = [c for c in req if c not in head]
         if miss:
             raise InputError(f"{name}.csv 필수 열 없음: {miss}")
+        i02 += [(name, c) for c in cols if c not in head]  # 필수 열은 위에서 걸렸으니 남는 것은 선택 열
         for r in rows:
             r["_unmapped"] = []
-        for (t, col), m in valmap.items():
-            if t != name.upper() or col not in head:
+        for (t, ncol), m in valmap.items():
+            col = next((h for h in head if norm(h) == ncol), None)
+            if t != name.upper() or col is None:
                 continue
             for r in rows:
                 v = (r.get(col) or "").strip()
@@ -191,6 +205,7 @@ def load_raw(folder):
                 else:
                     r["_unmapped"].append(f"{col} 값 매핑 없음: {v}")
         tables[name] = rows
+    tables["_i02"] = i02
     return tables
 
 
@@ -275,12 +290,18 @@ def derive_eta(c, d):
 def p_inbound(c):
     d = dict(InboundID=c.txt("InboundID", True, True), PartID=c.txt("PartID", True, True),
              CenterID=c.txt("CenterID", True, True), OpenQty=c.int_("OpenQty", True, 0),
-             ReceivedQty=c.int_("ReceivedQty", False, 0) or 0, ETA=c.date("ETA"),
+             ReceivedQty=c.int_("ReceivedQty", False, 0), ETA=c.date("ETA"),
              EtaStatus=c.enum("EtaStatus", ETA_STATUS, False), Status=c.enum("Status", IB_STATUS),
              ReceivedDate=c.date("ReceivedDate"), TransitDays=c.int_("TransitDays", False, 0),
              CustomsDays=c.int_("CustomsDays", False, 0), ShipDate=c.date("ShipDate"))
-    if d["ReceivedQty"] > 0 and d["ReceivedDate"] is None:
+    rq, st = d["ReceivedQty"] or 0, d["Status"]
+    d["ReceivedQty"] = rq
+    if rq > 0 and d["ReceivedDate"] is None:  # 8장 Q08: Open이든 Received든 수량만 있고 일자가 없으면 행 전체 격리
         c.err.append("ReceivedQty가 있는데 ReceivedDate 공란")
+    if st == "Received" and d["ReceivedDate"] is None:
+        c.err.append("Received인데 ReceivedDate 공란")
+    if st == "Received" and rq == 0:
+        c.err.append("Received인데 ReceivedQty 공란 또는 0")
     derive_eta(c, d)
     return d
 
@@ -368,7 +389,7 @@ def finalize(recs, dq):
 
 
 # ---------------------------------------------------------------- 수집 (5장)
-def clean(tables, dq):
+def clean(tables, dq, S):
     ev = ingest("Events", tables["Events"], p_events, ("EventID",), dq)
     inv = ingest("Inventory", tables["Inventory"], p_inventory, ("PartID", "CenterID", "SnapshotDate"), dq)
     ib = ingest("Inbound", tables["Inbound"], p_inbound, ("InboundID",), dq)
@@ -376,9 +397,15 @@ def clean(tables, dq):
     cc = ingest("CycleCount", tables["CycleCount"], p_cycle, ("CountID",), dq)
     dm = ingest("Demand", tables["Demand"], p_demand, ("DemandID",), dq)
     op = ingest("ResponseOptions", tables["ResponseOptions"], p_options, ("OptionID",), dq)
-    # 참조 검사: 이벤트는 유효한 Events 행, 자재는 공급 쪽 표(Inventory·Inbound·Returns·CycleCount)에 나온 자재
+    for t, col in tables["_i02"]:  # 8장 I02(7장 결정 7): 선택 열이 통째로 없음
+        dq.add("I02", t, f"{t}.{col}", "선택 열이 원천에 없어 null로 채움")
+    for d in op:  # 8장 Q08(결정 1): 출발 센터가 주창고인 이관은 같은 재고를 두 번 센다
+        if d["Type"] == "Transfer" and d["Source"] == S["PrimaryCenter"]:
+            d["_err"].append(f"Transfer 출발 센터가 주창고: {d['Source']}")
+    # 참조 검사(결정 5): 이벤트는 유효한 Events 행, 자재는 Demand를 뺀 모든 입력 표의 PartID 합집합(격리 행 포함)
     events_ok = {d["EventID"] for d in ev if not d["_err"]}
-    parts = {d["PartID"] for t in (inv, ib, ret, cc) for d in t if d["PartID"]}
+    parts_of = lambda *ts: {d["PartID"] for t in ts for d in t if d["PartID"]}  # noqa: E731
+    parts = parts_of(inv, ib, ret, cc, op)
     pair = defaultdict(int)
     for d in dm:
         if d["EventID"] and d["PartID"]:
@@ -393,7 +420,7 @@ def clean(tables, dq):
     for d in op:
         if d["EventID"] and d["EventID"] not in events_ok:
             d["_err"].append(f"없는 EventID: {d['EventID']}")
-        if d["PartID"] and d["PartID"] not in parts:
+        if d["PartID"] and d["PartID"] not in parts_of(inv, ib, ret, cc):  # 자기 표만으로는 존재를 보증하지 않는다
             d["_err"].append(f"없는 PartID: {d['PartID']}")
     return dict(events=finalize(ev, dq), inventory=finalize(inv, dq), inbound=finalize(ib, dq),
                 returns=finalize(ret, dq), cycle=finalize(cc, dq), demand=finalize(dm, dq),
@@ -451,6 +478,9 @@ def compute(c, S, dq):
     # 5장 2·3항: 최신 스냅샷, 주창고만
     latest = {}
     for r in c["inventory"]:
+        if r["SnapshotDate"] > asof:  # 8장 Q07(결정 2): 미래 스냅샷은 최신 선택에서 제외
+            dq.add("Q07", "Inventory", r["_key"], f"SnapshotDate {r['SnapshotDate'].isoformat()} > AsOfDate")
+            continue
         k = (r["PartID"], r["CenterID"])
         if k not in latest or r["SnapshotDate"] > latest[k]["SnapshotDate"]:
             latest[k] = r
@@ -490,6 +520,8 @@ def compute(c, S, dq):
     transfers = [o for o in options if o["Type"] == "Transfer" and o["Status"] in ACTIVE_DELIVERY]
     q04 = set()
     for o in transfers:
+        if o["Status"] == "Received":  # 결정 8: Received 이관은 검사 대상 아님(위 others 합에는 포함)
+            continue
         src = latest.get((o["PartID"], o["Source"]))
         others = sum(x["Qty"] for x in transfers if x is not o and x["PartID"] == o["PartID"]
                      and x["Source"] == o["Source"])
@@ -813,7 +845,7 @@ def main(argv):
         tables = load_raw(argv[0])
         S = parse_settings(tables["Settings"])
         dq = DQ()
-        res = compute(clean(tables, dq), S, dq)
+        res = compute(clean(tables, dq, S), S, dq)
     except Exception as e:  # InputError 외 예상 밖 예외(깨진 인코딩 등)도 입력 오류로 본다
         print(f"입력 오류: {e}" if isinstance(e, InputError) else f"입력 오류(예상 밖 {type(e).__name__}): {e}",
               file=sys.stderr)
