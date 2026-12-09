@@ -237,7 +237,9 @@ def golden_check(dash, state, golden, E, sel_rows):
     rs = block(dash, "dash_resid", CAP["resid"], 6)
     for r in g.get("ResidualSupply", {}).get("rows", []):
         row = next((x for x in rs if x[0] == r["SupplyType"] and x[1] == r["SupplyID"]), None)
-        chk(f"Residual {r['SupplyID']}", None if row is None else row[5], r["ResidualQty"])
+        for col, idx in (("TotalQty", 3), ("AllocatedQty", 4), ("ResidualQty", 5)):   # 골든 행마다 있는 열만(S3·S7은 TotalQty=가용 수량)
+            if col in r:
+                chk(f"Residual {r['SupplyID']}.{col}", None if row is None else row[idx], r[col])
     dqb = block(dash, "dash_dq", CAP["dq"], 5)
     shown = {(x[0], x[3]) for x in dqb if x[0]}
     want = {(r["RuleID"], r["RowKey"]) for r in g.get("DQ_Issues", {}).get("rows", [])}
