@@ -503,7 +503,10 @@ class Edge(Base):
         out = self.run_tables(t)
         self.assertTrue({("Q06", "OPT-T"), ("Q06", "OPT-E")} <= dq(out))
         self.assertEqual(row(out, "Allocation", DemandID="D-02", Stage="2")["SupplyID"], "OPT-E")  # E < T 순서
-        self.assertEqual(row(out, "ResidualSupply", SupplyType="Option", SupplyID="OPT-T")["ResidualQty"], "5")
+        # 결정 A2: 밀린 둘째 안(OPT-T)은 ResidualSupply 행이 없고, 쓰이는 첫 안(OPT-E)만 있다
+        ids = [r["SupplyID"] for r in out["ResidualSupply"] if r["SupplyType"] == "Option"]
+        self.assertNotIn("OPT-T", ids)
+        self.assertIn("OPT-E", ids)
 
     def test_q07_q09_q10_and_future_receipt(self):
         t = golden()

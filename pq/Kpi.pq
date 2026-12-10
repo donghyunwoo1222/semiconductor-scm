@@ -6,7 +6,7 @@ let
     fill = (t as table) as nullable number => let q = List.Sum(Table.Column(t, "Qty")) ?? 0 in if q = 0 then null else (List.Sum(Table.Column(t, "CurrentQty")) ?? 0) / q,
     acc = (t as table) as nullable number =>
         let n = Table.RowCount(t) in if n = 0 then null else Table.RowCount(Table.SelectRows(t, (c) => Number.Abs(c[BookQty] - c[CountQty]) <= Cfg[ToleranceQty])) / n,
-    FP = List.Sort(List.Distinct(Table.Column(L, "PartID") & Table.Column(AvailableNow, "PartID"))),
+    FP = List.Sort(List.Distinct(Table.Column(L, "PartID"))),  // 결정 A1: 유효 수요 줄이 있는 자재만(없으면 판단 대상 없음 → 행 없음)
     AP = List.Sort(List.Distinct(Table.Column(C, "PartID"))),
     Rows = {{"KpiFillCurrent", "ALL", fill(L)}}
         & List.Transform(FP, (p) => {"KpiFillCurrent", p, fill(Table.SelectRows(L, (r) => r[PartID] = p))})
