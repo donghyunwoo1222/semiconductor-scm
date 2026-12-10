@@ -62,7 +62,7 @@ table Allocation
 		mode: import
 		source =
 				let
-				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="Allocation", Kind="Sheet"]}[Data],
 				    Typed = Table.TransformColumnTypes(Sheet, {{"PartID", type text}, {"DemandID", type text}, {"EventID", type text}, {"Stage", Int64.Type}, {"SupplyType", type text}, {"SupplyID", type text}, {"AllocQty", Int64.Type}, {"SupplyEta", type nullable date}, {"OnTime", type text}}, "en-US")
 				in

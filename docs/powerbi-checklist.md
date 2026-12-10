@@ -1,7 +1,13 @@
 # Power BI 보조 보고서 사용자 확인 체크리스트 (이슈 #15)
 
-**Power BI Desktop을 열어 보지 않았다.** `pbi/`는 PBIP(텍스트 프로젝트)를 직접 써서 만들었고, 열림·새로 고침·렌더링은 **확인하지 못했다(사용자 확인 항목 E2)**.
-실행한 것은 텍스트 정적 점검(`verify/check_pbip.py`)뿐이다. 이 문서는 사용자가 Desktop에서 확인하는 절차와 판정표다.
+**Power BI Desktop 실측(2026-12-10, 사용자 확인 E2): 열림, 새로 고침, 3쪽 렌더링 확인.** `pbi/`는 PBIP(텍스트 프로젝트)를 직접 써서 만들었고, 처음 열었을 때 아래 4건이 나와 고쳤다. 정적 점검(`verify/check_pbip.py`)은 이 4건을 모두 놓쳤다.
+1. `Excel.Workbook(..., null, true)`: 두 번째 인수가 머리글 승격(`useHeaders`)이라 `true`여야 한다(열 이름을 못 찾는 오류).
+2. 측정값의 `Kpi[...]`: DAX가 표 이름 `Kpi`를 구문 오류로 본다. `'Kpi'[...]`로 따옴표 처리.
+3. 시각 요소 `stackedColumnChart`: PBIR에서 누적 세로 막대는 `columnChart`.
+4. 표 조건부 서식 규칙의 열 참조는 집계(`Aggregation`, Min)로 감싸야 한다(`Projection at index N is invalid`).
+
+S0 상태에서 화면 값이 `docs/pbi-expected.md`와 일치했다(`KpiFillCurrent(ALL)` 77.42%, `KpiInventoryAccuracy` 66.67%, 이벤트 준비율 1.0/0.5/0.6667/1.0, 손익분기 PerDay 13.33). **확인하지 못한 것**: 조건부 서식 색이 실제로 칠해지는지(캡처에서 색이 보이지 않았다), 슬라이서 동작, S1~S8 상태, 영어 로캘.
+아래는 실측 전에 쓴 사용자 확인 절차와 판정표다(남은 항목에 그대로 쓴다).
 기준 화면은 Excel 대시보드(#14)이고 이 보고서는 보조 캡처용이다(계약서 12장). 안 되면 Excel 화면만으로 제출한다.
 
 ## 만든 것 (정적 점검 통과)

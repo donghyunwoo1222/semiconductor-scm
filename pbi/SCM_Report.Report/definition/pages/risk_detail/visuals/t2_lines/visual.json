@@ -203,13 +203,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "LineStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "LineStatus"
+                                        }
+                                      },
+                                      "Property": "LineStatus"
                                     }
                                   },
-                                  "Property": "LineStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -230,13 +235,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "LineStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "LineStatus"
+                                        }
+                                      },
+                                      "Property": "LineStatus"
                                     }
                                   },
-                                  "Property": "LineStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -257,13 +267,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "LineStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "LineStatus"
+                                        }
+                                      },
+                                      "Property": "LineStatus"
                                     }
                                   },
-                                  "Property": "LineStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -284,13 +299,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "LineStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "LineStatus"
+                                        }
+                                      },
+                                      "Property": "LineStatus"
                                     }
                                   },
-                                  "Property": "LineStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -330,13 +350,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "LineStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "LineStatus"
+                                        }
+                                      },
+                                      "Property": "DataIncomplete"
                                     }
                                   },
-                                  "Property": "DataIncomplete"
+                                  "Function": 3
                                 }
                               },
                               "Right": {

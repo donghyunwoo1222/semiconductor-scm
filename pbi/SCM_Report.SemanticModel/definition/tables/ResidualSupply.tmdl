@@ -44,7 +44,7 @@ table ResidualSupply
 		mode: import
 		source =
 				let
-				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="ResidualSupply", Kind="Sheet"]}[Data],
 				    Typed = Table.TransformColumnTypes(Sheet, {{"SupplyType", type text}, {"SupplyID", type text}, {"PartID", type text}, {"TotalQty", Int64.Type}, {"AllocatedQty", Int64.Type}, {"ResidualQty", Int64.Type}}, "en-US")
 				in

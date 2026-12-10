@@ -84,7 +84,7 @@ table LineStatus
 		mode: import
 		source =
 				let
-				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="LineStatus", Kind="Sheet"]}[Data],
 				    Typed = Table.TransformColumnTypes(Sheet, {{"DemandID", type text}, {"EventID", type text}, {"PartID", type text}, {"Qty", Int64.Type}, {"EffectiveNeedDate", type nullable date}, {"CurrentQty", Int64.Type}, {"OnTimeQty", Int64.Type}, {"MissingEtaQty", Int64.Type}, {"FillCurrent", type nullable number}, {"FillOnTime", type nullable number}, {"LineStatus", type text}, {"DataIncomplete", type text}}, "en-US")
 				in
