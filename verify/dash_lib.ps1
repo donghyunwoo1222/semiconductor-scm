@@ -68,7 +68,7 @@ function Export-Dashboard($wb, [string]$outDir, [string]$png) {
 function Save-DashPng($wb, $ws, [string]$png) {
     $dir = Split-Path -Parent $png; New-Item -ItemType Directory -Force -Path $dir | Out-Null
     try {
-        $used = $ws.Range('B1:Z59')
+        $used = $ws.Range('B1:AA59')   # AA열: 최저 총비용(계약서 6.7)
         [void]$used.CopyPicture(1, 2)   # xlScreen, xlBitmap (화면에 보이는 모양)
         $w = $used.Width; $h = $used.Height
         $co = $ws.ChartObjects().Add(0, 0, $w, $h)

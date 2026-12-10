@@ -33,7 +33,7 @@ class T(unittest.TestCase):
         t = C.contract_tables(CONTRACT)
         self.assertEqual(len(t), 8)
         self.assertEqual(t["Kpi"], ["Metric", "Scope", "Value"])
-        self.assertEqual(len(t["LineStatus"]), 12)
+        self.assertEqual(len(t["LineStatus"]), 16)  # 6.7 실무 조치 열 4개 추가(2026-12-10)
 
     def test_clean(self):
         self.assertEqual(C.check(PBI, CONTRACT), [])

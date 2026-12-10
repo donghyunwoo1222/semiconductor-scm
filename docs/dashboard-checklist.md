@@ -10,7 +10,7 @@
 3. **경고 점은 자재 단위**: DQ 행의 키를 `OptionCompare`의 (EventID, PartID)와 `CycleCount`의 PartID로 찾아 같은 자재의 위험 목록 줄에 `●Q04`처럼 붙인다(대응안은 같은 이벤트 줄에만). 앞의 2건만 보이고 같은 규칙이 두 행이면 두 번 보인다. 입고·반납 키(IB-…, RET-…)는 점으로 붙이지 않고 경고 목록·반납 현황에서 본다.
 4. **리드타임 라벨은 정규화된 `stg_ResponseOptions`**를 읽는다. 계약서 7장의 결과 표가 아니다(화면에도 그렇게 적었다). 주창고 가용 재고도 보조 표 `AvailableNow`를 읽으며 7장 결과 표가 아니다.
 5. **이 PC의 Excel에는 동적 배열 함수가 없다**(`LET`, `XLOOKUP`, `FILTER`, `SORTBY`, `SEQUENCE`, `TEXTJOIN`이 `#NAME?`; Excel 16.0 build 20625). 그래서 `INDEX/MATCH/SMALL/COUNTIFS`와 배열 수식만 쓴다. 정렬은 "순위 + 표 행 번호"를 키로 한 `SMALL`이다. 같은 상태 안의 순서는 결과 표 순서다. **이식성 한계**: 구버전 호환 수식으로 만들었으므로 더 새 Excel에서도 돌아갈 것으로 보이지만, 확인한 버전은 이 PC의 Excel 16.0 build 20625 하나뿐이다. 다른 Excel 버전(365 최신판 등)은 확인하지 못했다.
-6. **표시 용량 고정**: 이벤트 8, 잔여 공급 8, 위험 목록 10, 경고 목록 10, 대응안 8, 손익분기 4, 반납 5, 가용 6줄. 넘으면 "표시 N/M건"으로 밝힌다(조용히 자르지 않는다). 골든 상태는 모두 용량 안이다.
+6. **표시 용량 고정**: 이벤트 8, 잔여 공급 8, 조치 목록 10, 경고 목록 10, 대응안 8, 손익분기 4, 반납 5, 가용 6줄. 넘으면 "표시 N/M건"으로 밝힌다(조용히 자르지 않는다). 골든 상태는 모두 용량 안이다.
 7. 결과 표의 표(ListObject) 이름을 `rt_<이름>`으로 바꿨다(`표_ExternalData_N`은 주입할 때마다 바뀌므로). `inject_queries.ps1`이 결과 표 시트를 지우고 다시 만들기 때문에 **순서는 반드시 inject → build**다.
 
 ## 화면 배치 (1080p 기준 초안, 배율 80%)
@@ -21,10 +21,10 @@
 | 운영 요약(KPI 4개 + 자재 선택 B8) | B6:Q9 | Kpi(KpiFillCurrent, KpiInventoryAccuracy), EventStatus, LineStatus |
 | 이벤트별 준비율 | B11:F21 | EventStatus 전체 4열 |
 | 잔여 공급 | H11:M21 | ResidualSupply |
-| 위험 목록 + 경고 점 | B23:O35 | LineStatus(정상 아닌 줄), DQ_Issues·OptionCompare·CycleCount(점) |
+| 조치 목록 + 경고 점 | B23:O35 | LineStatus(정상 아닌 줄과 다음 조치가 있는 줄: 남은 날·부족 수량·다음 조치, 계약서 6.7), DQ_Issues·OptionCompare·CycleCount(점) |
 | 경고 레이어 | B37:M49 | DQ_Issues |
 | 주창고 가용 | B51:D59 | AvailableNow(보조) |
-| 대응 비교 | P10:Z20 | OptionCompare 10열 |
+| 대응 비교 | P10:AA20 | OptionCompare 12열(출고 마감일, 최저 총비용 포함, 계약서 6.7) |
 | 손익분기 | P22:Z28 | Breakeven |
 | 리드타임 라벨 | P30:Z39 | stg_ResponseOptions(보조) |
 | 반납 현황 | P41:Z52 | Returns, DQ_Issues(Q09) |

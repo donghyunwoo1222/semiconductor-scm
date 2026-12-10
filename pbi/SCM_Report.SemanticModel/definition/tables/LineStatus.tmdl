@@ -80,13 +80,40 @@ table LineStatus
 		summarizeBy: none
 		sourceColumn: DataIncomplete
 
+	column ShortQty
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000212
+		summarizeBy: none
+		sourceColumn: ShortQty
+
+	column DaysToNeed
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000213
+		summarizeBy: none
+		sourceColumn: DaysToNeed
+
+	column SpareOtherCenters
+		dataType: int64
+		formatString: 0
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000214
+		summarizeBy: none
+		sourceColumn: SpareOtherCenters
+
+	column NextAction
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000215
+		summarizeBy: none
+		sourceColumn: NextAction
+
 	partition LineStatus = m
 		mode: import
 		source =
 				let
 				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="LineStatus", Kind="Sheet"]}[Data],
-				    Typed = Table.TransformColumnTypes(Sheet, {{"DemandID", type text}, {"EventID", type text}, {"PartID", type text}, {"Qty", Int64.Type}, {"EffectiveNeedDate", type nullable date}, {"CurrentQty", Int64.Type}, {"OnTimeQty", Int64.Type}, {"MissingEtaQty", Int64.Type}, {"FillCurrent", type nullable number}, {"FillOnTime", type nullable number}, {"LineStatus", type text}, {"DataIncomplete", type text}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Sheet, {{"DemandID", type text}, {"EventID", type text}, {"PartID", type text}, {"Qty", Int64.Type}, {"EffectiveNeedDate", type nullable date}, {"CurrentQty", Int64.Type}, {"OnTimeQty", Int64.Type}, {"MissingEtaQty", Int64.Type}, {"FillCurrent", type nullable number}, {"FillOnTime", type nullable number}, {"LineStatus", type text}, {"DataIncomplete", type text}, {"ShortQty", Int64.Type}, {"DaysToNeed", Int64.Type}, {"SpareOtherCenters", Int64.Type}, {"NextAction", type text}}, "en-US")
 				in
 				    Typed
 

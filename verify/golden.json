@@ -1,7 +1,7 @@
 {
  "verified": false,
- "source": "docs/P0_설계계약서.md 9.2 표와 9.3 검산 기록을 옮긴 것. 사용자 직접 검산 서명 전이라 verified=false(동결 전 값)",
- "format": "states.<상태>.<결과 표> = {rows: [대사 키 열 + 비교 열], complete: 골든 밖 쿼리 행을 초과로 볼지}. 비교 규칙은 reg_compare.py(비율 4자리 반올림). 9.2가 B를 적지 않은 S7a·S7b는 B 줄을 넣지 않았다.",
+ "source": "docs/P0_설계계약서.md 9.2 표와 9.3 검산 기록을 옮긴 것. 사용자 직접 검산 서명 전이라 verified=false(동결 전 값) 6.7 실무 조치 열은 9.2 추가 표(2026-12-10).",
+ "format": "states.<상태>.<결과 표> = {rows: [대사 키 열 + 비교 열], complete: 골든 밖 쿼리 행을 초과로 볼지}. 비교 규칙은 reg_compare.py(비율 4자리 반올림). 9.2가 B를 적지 않은 S7a·S7b의 B 줄은 6.7 실무 조치 열만 적었다.",
  "states": {
   "S0": {
    "LineStatus": {
@@ -10,25 +10,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "0.5",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "4",
+      "ShortQty": "5",
+      "SpareOtherCenters": "5",
+      "NextAction": "대응안 선택: OPT-T"
      }
     ]
    },
@@ -82,16 +98,22 @@
     "rows": [
      {
       "OptionID": "OPT-T",
-      "TotalCost": "35"
+      "TotalCost": "35",
+      "ShipBy": "2026-12-10",
+      "LowestCost": "Y"
      },
      {
       "OptionID": "OPT-E",
-      "TotalCost": "120"
+      "TotalCost": "120",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
      },
      {
       "OptionID": "OPT-R",
       "TotalCost": "140",
-      "DelayDays": "3"
+      "DelayDays": "3",
+      "ShipBy": "",
+      "LowestCost": ""
      }
     ]
    },
@@ -121,25 +143,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "4",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      }
     ]
    },
@@ -188,6 +226,25 @@
       "ResidualQty": "5"
      }
     ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
+     }
+    ]
    }
   },
   "S2": {
@@ -197,25 +254,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "0.5",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "4",
+      "ShortQty": "5",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 추적: OPT-T"
      }
     ]
    },
@@ -271,7 +344,19 @@
       "OptionID": "OPT-T",
       "DelayDays": "1",
       "MarginDays": "-1",
-      "Badge": "지연"
+      "Badge": "지연",
+      "ShipBy": "2026-12-10",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
      }
     ]
    },
@@ -292,25 +377,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "-3",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "1",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "-1",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      }
     ]
    },
@@ -372,6 +473,25 @@
       "TotalQty": "20"
      }
     ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
+     }
+    ]
    }
   },
   "S4": {
@@ -381,26 +501,42 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "1",
       "LineStatus": "정상",
-      "EffectiveNeedDate": "2026-12-14"
+      "EffectiveNeedDate": "2026-12-14",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      }
     ]
    },
@@ -454,7 +590,19 @@
     "rows": [
      {
       "OptionID": "OPT-R",
-      "DelayDays": "3"
+      "DelayDays": "3",
+      "ShipBy": "",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-13",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-11",
+      "LowestCost": ""
      }
     ]
    }
@@ -466,25 +614,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "4",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      }
     ]
    },
@@ -539,7 +703,19 @@
      {
       "OptionID": "OPT-E",
       "MarginDays": "0",
-      "Badge": "여유 부족"
+      "Badge": "여유 부족",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
      }
     ]
    }
@@ -551,25 +727,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "0.5",
-      "LineStatus": "확인 필요"
+      "LineStatus": "확인 필요",
+      "DaysToNeed": "4",
+      "ShortQty": "5",
+      "SpareOtherCenters": "0",
+      "NextAction": "ETA 확인"
      }
     ]
    },
@@ -622,6 +814,25 @@
       "ResidualQty": "5"
      }
     ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
+     }
+    ]
    }
   },
   "S7a": {
@@ -631,19 +842,38 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
+     },
+     {
+      "DemandID": "D-02",
+      "DaysToNeed": "4",
+      "ShortQty": "5",
+      "SpareOtherCenters": "5",
+      "NextAction": "대응안 선택: OPT-T"
      }
     ]
    },
@@ -686,6 +916,25 @@
       "TotalQty": "4"
      }
     ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
+     }
+    ]
    }
   },
   "S7b": {
@@ -695,19 +944,38 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "1",
+      "ShortQty": "0",
+      "SpareOtherCenters": "5",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "5",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "6",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
+     },
+     {
+      "DemandID": "D-02",
+      "DaysToNeed": "3",
+      "ShortQty": "5",
+      "SpareOtherCenters": "5",
+      "NextAction": "대응안 선택: OPT-T"
      }
     ]
    },
@@ -750,6 +1018,25 @@
       "TotalQty": "6"
      }
     ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
+     }
+    ]
    }
   },
   "S8": {
@@ -759,25 +1046,41 @@
       "DemandID": "D-01",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "2",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-03",
       "FillCurrent": "0.6667",
       "FillOnTime": "0.6667",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "6",
+      "ShortQty": "2",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 발굴"
      },
      {
       "DemandID": "D-04",
       "FillCurrent": "1",
       "FillOnTime": "1",
-      "LineStatus": "정상"
+      "LineStatus": "정상",
+      "DaysToNeed": "7",
+      "ShortQty": "0",
+      "SpareOtherCenters": "0",
+      "NextAction": ""
      },
      {
       "DemandID": "D-02",
       "FillCurrent": "0.5",
       "FillOnTime": "0.5",
-      "LineStatus": "위험"
+      "LineStatus": "위험",
+      "DaysToNeed": "4",
+      "ShortQty": "5",
+      "SpareOtherCenters": "0",
+      "NextAction": "대응안 선택: OPT-E"
      }
     ]
    },
@@ -828,6 +1131,25 @@
       "SupplyType": "Inbound",
       "SupplyID": "IB-001",
       "ResidualQty": "0"
+     }
+    ]
+   },
+   "OptionCompare": {
+    "rows": [
+     {
+      "OptionID": "OPT-T",
+      "ShipBy": "2026-12-10",
+      "LowestCost": ""
+     },
+     {
+      "OptionID": "OPT-E",
+      "ShipBy": "2026-12-08",
+      "LowestCost": "Y"
+     },
+     {
+      "OptionID": "OPT-R",
+      "ShipBy": "",
+      "LowestCost": ""
      }
     ]
    }

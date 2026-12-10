@@ -19,10 +19,10 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 COLS = {  # 계약서 7장 열 순서
     "Allocation": "PartID DemandID EventID Stage SupplyType SupplyID AllocQty SupplyEta OnTime",
     "LineStatus": "DemandID EventID PartID Qty EffectiveNeedDate CurrentQty OnTimeQty MissingEtaQty FillCurrent "
-                  "FillOnTime LineStatus DataIncomplete",
+                  "FillOnTime LineStatus DataIncomplete ShortQty DaysToNeed SpareOtherCenters NextAction",
     "EventStatus": "EventID ReadinessCurrent ReadinessOnTime EventStatus",
     "ResidualSupply": "SupplyType SupplyID PartID TotalQty AllocatedQty ResidualQty",
-    "OptionCompare": "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost TotalCost Badge",
+    "OptionCompare": "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost TotalCost Badge ShipBy LowestCost",
     "Breakeven": "OptionLow OptionHigh PerDay Note",
     "Kpi": "Metric Scope Value",
     "DQ_Issues": "RuleID Severity TableName RowKey Detail",

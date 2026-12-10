@@ -35,10 +35,11 @@ OPTIONAL_FILES = ("ColumnMap", "ValueMap")
 OUT_COLS = {
     "Allocation": "PartID DemandID EventID Stage SupplyType SupplyID AllocQty SupplyEta OnTime",
     "LineStatus": "DemandID EventID PartID Qty EffectiveNeedDate CurrentQty OnTimeQty MissingEtaQty FillCurrent "
-                  "FillOnTime LineStatus DataIncomplete",
+                  "FillOnTime LineStatus DataIncomplete ShortQty DaysToNeed SpareOtherCenters NextAction",
     "EventStatus": "EventID ReadinessCurrent ReadinessOnTime EventStatus",
     "ResidualSupply": "SupplyType SupplyID PartID TotalQty AllocatedQty ResidualQty",
-    "OptionCompare": "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost TotalCost Badge",
+    "OptionCompare": "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost TotalCost Badge ShipBy "
+                     "LowestCost",
     "Breakeven": "OptionLow OptionHigh PerDay Note",
     "Kpi": "Metric Scope Value",
     "DQ_Issues": "RuleID Severity TableName RowKey Detail",
@@ -618,7 +619,8 @@ def compute(c, S, dq):
         line_rows.append(dict(DemandID=l["DemandID"], EventID=l["EventID"], PartID=l["PartID"], Qty=q,
                               EffectiveNeedDate=f_date(l["Need"]), CurrentQty=cq, OnTimeQty=ontime,
                               MissingEtaQty=missing, FillCurrent=f_ratio(cq, q), FillOnTime=f_ratio(ontime, q),
-                              LineStatus=status, DataIncomplete="Y" if incomplete(l) else "N"))
+                              LineStatus=status, DataIncomplete="Y" if incomplete(l) else "N",
+                              ShortQty=q - ontime, DaysToNeed=(l["Need"] - asof).days))
 
     ev_rows = []
     for eid in sorted(active):
@@ -658,6 +660,11 @@ def compute(c, S, dq):
     alloc_rows = [dict(a, SupplyEta=f_date(a["SupplyEta"])) for a in alloc]
 
     # 6.5 대응안 비교
+    def ship_by(o, l):  # 6.7 5항: 유효 필요일 - 운송일 - 통관일. Reschedule·줄 없음·일수 공란은 빈 값
+        if o["Type"] == "Reschedule" or not l or None in (o["TransitDays"], o["CustomsDays"]):
+            return None
+        return l["Need"] - dt.timedelta(days=o["TransitDays"] + o["CustomsDays"])
+
     comp = {}
     for o in options:
         if o["Status"] in ("Rejected", "Cancelled"):
@@ -693,7 +700,47 @@ def compute(c, S, dq):
         cmp_rows.append(dict(OptionID=oid, EventID=o["EventID"], PartID=o["PartID"], OptionType=o["Type"],
                              CoversShortfall=v["covers"] or "", DelayDays="" if v["delay"] is None else v["delay"],
                              MarginDays="" if margin is None else margin, AddCost=f_money(o["AddCost"]),
-                             TotalCost=f_money(v["total"]), Badge="; ".join(badge)))
+                             TotalCost=f_money(v["total"]), Badge="; ".join(badge), ShipBy=f_date(ship_by(o, l)),
+                             LowestCost=""))
+
+    # 6.7 실무 조치 지원: 위 배정·상태·비용 결과에서만 계산한다
+    spare = defaultdict(int)  # 3항: 주창고 외 센터별 max(0, OnHand - Reserve - 잡힌 이관)의 합
+    for (p, ctr), r in latest.items():
+        if ctr != primary:
+            taken = sum(x["Qty"] for x in transfers if x["PartID"] == p and x["Source"] == ctr)
+            spare[p] += max(0, max(0, r["OnHand"]) - r["Reserve"] - taken)
+    infeasible = {k for (rule, k), v in dq.d.items() if rule in ("Q04", "Q08") and v[1] == "ResponseOptions"}
+    lowest = {}  # 4항: (이벤트, 자재) -> 최저 총비용 OptionID
+    for oid, v in comp.items():
+        o = v["o"]
+        l = line_of.get((o["EventID"], o["PartID"]))
+        if (l and l["Qty"] - cur[l["DemandID"]] > 0 and v["covers"] == "Y" and v["total"] is not None
+                and o["Status"] in ("Proposed", "Selected", "Shipped") and oid not in infeasible):
+            k = (o["EventID"], o["PartID"])
+            if k not in lowest or (v["total"], v["delay"], oid) < (comp[lowest[k]]["total"], comp[lowest[k]]["delay"],
+                                                                     lowest[k]):
+                lowest[k] = oid
+    for r in cmp_rows:
+        r["LowestCost"] = "Y" if lowest.get((r["EventID"], r["PartID"])) == r["OptionID"] else ""
+    for r in line_rows:  # 6항: 순서대로 처음 맞는 것
+        k = (r["EventID"], r["PartID"])
+        r["SpareOtherCenters"] = spare[r["PartID"]]
+        going = sorted(o["OptionID"] for o in (chosen.get(k), resched.get(k)) if o)
+        if r["LineStatus"] == "정상" and r["DataIncomplete"] != "Y":
+            act = ""
+        elif r["DataIncomplete"] == "Y":
+            act = "데이터 확인"
+        elif r["LineStatus"] == "확인 필요":
+            act = "ETA 확인"
+        elif going:
+            act = "대응안 추적: " + going[0]
+        elif k in lowest:
+            act = "대응안 선택: " + lowest[k]
+        elif r["SpareOtherCenters"] >= r["ShortQty"]:
+            act = "이관안 등록"
+        else:
+            act = "대응안 발굴"
+        r["NextAction"] = act
 
     # 6.5 손익분기: 같은 (이벤트, 자재)에서 부족분을 채우고 비교 가능한 안끼리
     be_rows = []

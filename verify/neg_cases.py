@@ -5,7 +5,7 @@
 
 사례(기준 = 대체 스키마 S0. 기대값은 아래 EXPECT):
   n1a_unmapped_event : Events에 상태 코드 XXX(ValueMap에 없음)인 새 이벤트 EV-X 한 줄 -> Q08(Events EV-X)만 늘고 나머지 7개 표는 기준과 같다
-  n1b_unmapped_return: Returns RET-001의 검사 상태 코드를 ZZZ(ValueMap에 없음)로 -> Q08(Returns RET-001), 같은 자재 PART-002의 줄 D-03이 DataIncomplete=Y, 그 밖은 기준과 같다
+  n1b_unmapped_return: Returns RET-001의 검사 상태 코드를 ZZZ(ValueMap에 없음)로 -> Q08(Returns RET-001), 같은 자재 PART-002의 줄 D-03이 DataIncomplete=Y·NextAction=데이터 확인, 그 밖은 기준과 같다
   n2_colmap_missing  : ColumnMap에서 Demand.Qty 행 삭제 -> 새로 고침 전체 실패, 오류 메시지에 `Demand.Qty`
   n3_center_ws       : 센터 코드를 ' cen-p ' 로(공백·소문자) -> 8개 표 모두 기준과 같다(Trim·대문자 후 CEN-P)
   n4_dup_pk          : Demand에 같은 DemandID D-01 두 줄 -> Q08(Demand D-01), 쿼리 = 검증기
@@ -88,8 +88,10 @@ def judge(run_out, base_spec):
             c = extra_q == {("Q08", "EV-X")} and not extra_b and not other and not line_diff
         elif name == "n1b_unmapped_return":
             d03 = next((r for r in q["LineStatus"] if r["DemandID"] == "D-03"), None)  # 없으면 기대 불충족(예외로 죽지 않는다)
+            # D-03 줄에서 DataIncomplete와, 그 결과인 다음 조치(계약서 6.7: 데이터 확인)만 달라야 한다
             c = d03 is not None and extra_q == {("Q08", "RET-001")} and not extra_b and not other and d03["DataIncomplete"] == "Y" \
-                and len(line_diff) == 1 and "DataIncomplete" in line_diff[0]
+                and d03.get("NextAction") == "데이터 확인" and len(line_diff) == 2 \
+                and all("(D-03)" in x for x in line_diff) and {x.split("(D-03).")[1].split(":")[0] for x in line_diff} == {"DataIncomplete", "NextAction"}
         elif name == "n3_center_ws":
             c = not extra_q and not extra_b and not other and not line_diff
         else:  # n4

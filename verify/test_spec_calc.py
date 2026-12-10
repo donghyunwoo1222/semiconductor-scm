@@ -34,11 +34,11 @@ IN_COLS = {k: v.split() for k, v in IN_COLS.items()}
 OUT_COLS = {
     "Allocation": "PartID DemandID EventID Stage SupplyType SupplyID AllocQty SupplyEta OnTime",
     "LineStatus": "DemandID EventID PartID Qty EffectiveNeedDate CurrentQty OnTimeQty MissingEtaQty "
-                  "FillCurrent FillOnTime LineStatus DataIncomplete",
+                  "FillCurrent FillOnTime LineStatus DataIncomplete ShortQty DaysToNeed SpareOtherCenters NextAction",
     "EventStatus": "EventID ReadinessCurrent ReadinessOnTime EventStatus",
     "ResidualSupply": "SupplyType SupplyID PartID TotalQty AllocatedQty ResidualQty",
     "OptionCompare": "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost "
-                     "TotalCost Badge",
+                     "TotalCost Badge ShipBy LowestCost",
     "Breakeven": "OptionLow OptionHigh PerDay Note",
     "Kpi": "Metric Scope Value",
     "DQ_Issues": "RuleID Severity TableName RowKey Detail",
@@ -1089,6 +1089,141 @@ class Decisions(Base):
         t = golden()
         opt(t, "OPT-T", Status="Selected", Qty="6")
         self.assertEqual(rules(self.run_tables(t), "Q04"), {"OPT-T"})
+
+
+# 계약서 9.2 "6.7 실무 조치 열 기대값" 표를 옮긴 것: DaysToNeed D-01..04, ShortQty D-02/D-03, SpareOtherCenters PART-001,
+# NextAction D-02/D-03, LowestCost=Y 안(None=없음), ShipBy T/E. 표 아래 문장: D-01·D-04 ShortQty 0, 나머지 줄 NextAction 빈 값,
+# OPT-R ShipBy 빈 값, PART-002·003 Spare 0.
+ACT = {
+    "S0": ("2 4 6 7", ("5", "2"), "5", ("대응안 선택: OPT-T", "대응안 발굴"), "OPT-T", ("2026-12-10", "2026-12-08")),
+    "S1": ("2 4 6 7", ("0", "2"), "0", ("", "대응안 발굴"), "OPT-T", ("2026-12-10", "2026-12-08")),
+    "S2": ("2 4 6 7", ("5", "2"), "0", ("대응안 추적: OPT-T", "대응안 발굴"), "OPT-T", ("2026-12-10", "2026-12-08")),
+    "S3": ("-3 -1 1 2", ("0", "2"), "0", ("", "대응안 발굴"), None, ("2026-12-10", "2026-12-08")),
+    "S4": ("2 7 6 7", ("0", "2"), "5", ("", "대응안 발굴"), "OPT-T", ("2026-12-13", "2026-12-11")),
+    "S5": ("2 4 6 7", ("0", "2"), "5", ("", "대응안 발굴"), "OPT-T", ("2026-12-10", "2026-12-08")),
+    "S6": ("2 4 6 7", ("5", "2"), "0", ("ETA 확인", "대응안 발굴"), "OPT-E", ("2026-12-10", "2026-12-08")),
+    "S7a": ("2 4 6 7", ("5", "2"), "5", ("대응안 선택: OPT-T", "대응안 발굴"), "OPT-T", ("2026-12-10", "2026-12-08")),
+    "S7b": ("1 3 5 6", ("5", "0"), "5", ("대응안 선택: OPT-T", ""), "OPT-T", ("2026-12-10", "2026-12-08")),
+    "S8": ("2 4 6 7", ("5", "2"), "0", ("대응안 선택: OPT-E", "대응안 발굴"), "OPT-E", ("2026-12-10", "2026-12-08")),
+}
+
+
+def act(out, d="D-02"):
+    return row(out, "LineStatus", DemandID=d)["NextAction"]
+
+
+def lowest(out):
+    return {r["OptionID"] for r in out["OptionCompare"] if r["LowestCost"] == "Y"}
+
+
+class Actions(Base):
+    """계약서 6.7 실무 조치 열. 골든 표 밖의 기대값은 6.7 문구에서 손 유도."""
+
+    def test_golden_table_all_states(self):
+        for name, (days, short, spare, nxt, low, ship) in ACT.items():
+            with self.subTest(state=name):
+                out = self.state(name)
+                self.assertEqual(self.code, 0)
+                ls = {r["DemandID"]: r for r in out["LineStatus"]}
+                self.assertEqual(" ".join(ls[d]["DaysToNeed"] for d in ("D-01", "D-02", "D-03", "D-04")), days)
+                self.assertEqual(tuple(ls[d]["ShortQty"] for d in ("D-01", "D-02", "D-03", "D-04")),
+                                 ("0",) + short + ("0",))
+                self.assertEqual({d: r["SpareOtherCenters"] for d, r in ls.items()},
+                                 {"D-01": spare, "D-02": spare, "D-03": "0", "D-04": "0"})
+                self.assertEqual(tuple(ls[d]["NextAction"] for d in ("D-01", "D-02", "D-03", "D-04")),
+                                 ("",) + nxt + ("",))
+                self.assertEqual(lowest(out), {low} if low else set())
+                oc = {r["OptionID"]: r["ShipBy"] for r in out["OptionCompare"]}
+                self.assertEqual((oc["OPT-T"], oc["OPT-E"], oc["OPT-R"]), ship + ("",))
+
+    def test_lowest_cost_tie_total_then_delay_then_option_id(self):
+        t = golden()  # S0: T 35(지연 0). E도 35·지연 0으로 맞추면 OptionID 순 → OPT-E
+        opt(t, "OPT-E", AddCost="35")
+        self.assertEqual(lowest(self.run_tables(t, "a")), {"OPT-E"})
+        t = golden()  # T 55·지연 0, E 35 + 1일×20 = 55·지연 1 → 지연일 작은 OPT-T (ID 순이면 E였다)
+        opt(t, "OPT-T", AddCost="55")
+        opt(t, "OPT-E", AddCost="35", ETA="2026-12-12")
+        out = self.run_tables(t, "b")
+        self.assertEqual({r["OptionID"]: r["TotalCost"] for r in out["OptionCompare"]}["OPT-E"], "55.00")
+        self.assertEqual(lowest(out), {"OPT-T"})
+
+    def test_lowest_cost_excludes_partial_rejected_and_received(self):
+        t = golden()
+        new_opt(t, "OPT-A", "Expedite", Qty="3", ETA="2026-12-10", AddCost="1")  # 미충족: 후보 아님
+        new_opt(t, "OPT-B", "Expedite", Qty="5", ETA="2026-12-10", AddCost="2", Status="Rejected")  # 비교 행 없음
+        out = self.run_tables(t)
+        self.assertEqual(row(out, "OptionCompare", OptionID="OPT-A")["CoversShortfall"], "N")
+        self.assertEqual(lowest(out), {"OPT-T"})
+
+    def test_q04_and_q08_options_are_not_lowest(self):
+        t = golden()
+        s8(t)  # Q04 OPT-T
+        new_opt(t, "OPT-Q", "Expedite", Qty="5", ETA="2026-12-1x", AddCost="1")  # 날짜 형식 오류 → Q08 격리
+        out = self.run_tables(t)
+        self.assertIn(("Q08", "OPT-Q"), dq(out))
+        self.assertEqual(lowest(out), {"OPT-E"})
+        # Q08 행은 자재가 같은 줄을 DataIncomplete=Y로 만든다 → 정상 줄(D-01)도 데이터 확인(6.7 6항 1·2)
+        self.assertEqual((act(out), act(out, "D-01")), ("데이터 확인", "데이터 확인"))
+
+    def test_spare_subtracts_selected_shipped_received_transfers_with_floor(self):
+        t = golden()  # CEN-S: 7 - 2 - (Selected 1 + Shipped 1 + Received 1) = 2. Proposed OPT-T 5·Cancelled는 빼지 않음
+        new_opt(t, "X1", "Transfer", SourceCenterID="CEN-S", Qty="1", ETA="2026-12-10", Status="Selected", EventID="EV-C")
+        new_opt(t, "X2", "Transfer", SourceCenterID="CEN-S", Qty="1", ETA="2026-12-10", Status="Shipped", EventID="EV-D")
+        new_opt(t, "X3", "Transfer", SourceCenterID="CEN-S", Qty="1", ETA="2026-12-07", Status="Received",
+                ReceivedDate="2026-12-07", EventID="EV-A")
+        new_opt(t, "X4", "Transfer", SourceCenterID="CEN-S", Qty="1", ETA="2026-12-10", Status="Cancelled", EventID="EV-C")
+        inv(t, "PART-001", "CEN-T", "3", res="")  # Reserve 공란 = 0, 3 - 0 - 5 < 0 → 0 (Q04여도 차감)
+        new_opt(t, "X5", "Transfer", SourceCenterID="CEN-T", Qty="5", ETA="2026-12-10", Status="Selected", EventID="EV-D")
+        inv(t, "PART-002", "CEN-U", "-4", res="0")  # 음수 OnHand는 0
+        out = self.run_tables(t)
+        self.assertIn(("Q04", "X5"), dq(out))
+        self.assertEqual({r["DemandID"]: r["SpareOtherCenters"] for r in out["LineStatus"]},
+                         {"D-01": "2", "D-02": "2", "D-03": "0", "D-04": "0"})
+
+    def test_spare_ignores_future_snapshot_and_primary(self):
+        t = golden()
+        inv(t, "PART-001", "CEN-S", "50", res="0", snap="2026-12-08")  # AsOfDate 12-07 이후 스냅샷은 제외
+        out = self.run_tables(t)
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["SpareOtherCenters"], "5")
+
+    def test_next_action_transfer_registration_and_discovery(self):
+        t = golden()
+        t["ResponseOptions"] = []  # 안이 없으면 Spare 5 >= ShortQty 5 → 이관안 등록, D-03 Spare 0 < 2 → 대응안 발굴
+        out = self.run_tables(t)
+        self.assertEqual((act(out), act(out, "D-03")), ("이관안 등록", "대응안 발굴"))
+        find(t, "Inventory", PartID="PART-001", CenterID="CEN-S")["OnHandQty"] = "6"  # 6 - 2 = 4 < 5
+        self.assertEqual(act(self.run_tables(t, "y")), "대응안 발굴")
+
+    def test_next_action_q06_tracks_first_option_id(self):
+        t = golden()  # T·E 둘 다 Selected(Q06), 둘 다 늦게 도착 → 위험. 2단계 투입은 OptionID 첫 건 OPT-E
+        opt(t, "OPT-T", Status="Selected", ETA="2026-12-12")
+        opt(t, "OPT-E", Status="Selected", ETA="2026-12-12")
+        out = self.run_tables(t)
+        self.assertEqual(rules(out, "Q06"), {"OPT-T", "OPT-E"})
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["LineStatus"], "위험")
+        self.assertEqual(act(out), "대응안 추적: OPT-E")
+
+    def test_next_action_selected_reschedule_counts_and_min_option_id(self):
+        t = golden()  # R Selected(필요일 12-12) + T Selected(ETA 12-13 지연) → 진행 중 둘, ID 순 OPT-R
+        opt(t, "OPT-R", Status="Selected", RevisedNeedDate="2026-12-12")
+        opt(t, "OPT-T", Status="Selected", ETA="2026-12-13")
+        out = self.run_tables(t)
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["LineStatus"], "위험")
+        self.assertEqual(act(out), "대응안 추적: OPT-R")
+        self.assertEqual(row(out, "LineStatus", DemandID="D-02")["DaysToNeed"], "5")
+
+    def test_next_action_q04_transfer_is_not_in_progress(self):
+        out = self.state("S8")  # Q04 이관은 2단계에 안 들어가므로 추적 대상이 아니다
+        self.assertEqual(act(out), "대응안 선택: OPT-E")
+
+    def test_ship_by_blank_cases(self):
+        t = golden()
+        opt(t, "OPT-E", CustomsDays="")  # 일수 하나 공란 → 빈 값(ETA는 주어져 있어 파생과 무관)
+        new_opt(t, "OPT-C", "Expedite", EventID="EV-C", Qty="5", ETA="2026-12-10", TransitDays="1",
+                CustomsDays="0")  # EV-C에 PART-001 수요 줄 없음 → 빈 값
+        out = self.run_tables(t)
+        oc = {r["OptionID"]: r["ShipBy"] for r in out["OptionCompare"]}
+        self.assertEqual((oc["OPT-T"], oc["OPT-E"], oc["OPT-C"], oc["OPT-R"]), ("2026-12-10", "", "", ""))
 
 
 class Contract(Base):

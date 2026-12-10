@@ -21,13 +21,14 @@ def fixture():
     q, i = tempfile.mkdtemp(), tempfile.mkdtemp()
     write(q, "EventStatus", "EventID ReadinessCurrent ReadinessOnTime EventStatus".split(),
           [["EV-A", "1", "1", "정상"], ["EV-B", "0.5", "0.5", "위험"], ["EV-X", "", "", "자료 없음"]])
-    write(q, "LineStatus", "DemandID EventID PartID Qty EffectiveNeedDate CurrentQty OnTimeQty MissingEtaQty FillCurrent FillOnTime LineStatus DataIncomplete".split(),
-          [["D-01", "EV-A", "PART-001", "10", "2026-12-09", "10", "10", "0", "1", "1", "정상", "N"],
-           ["D-02", "EV-B", "PART-001", "10", "2026-12-11", "5", "5", "0", "0.5", "0.5", "위험", "N"],
-           ["D-03", "EV-C", "PART-002", "6", "2026-12-13", "4", "4", "0", "0.666666666666667", "0.666666666666667", "위험", "Y"]])
+    write(q, "LineStatus", "DemandID EventID PartID Qty EffectiveNeedDate CurrentQty OnTimeQty MissingEtaQty FillCurrent FillOnTime LineStatus DataIncomplete ShortQty DaysToNeed SpareOtherCenters NextAction".split(),
+          [["D-01", "EV-A", "PART-001", "10", "2026-12-09", "10", "10", "0", "1", "1", "정상", "N", "0", "2", "5", ""],
+           ["D-02", "EV-B", "PART-001", "10", "2026-12-11", "5", "5", "0", "0.5", "0.5", "위험", "N", "5", "4", "5", "대응안 선택: OPT-T"],
+           ["D-03", "EV-C", "PART-002", "6", "2026-12-13", "4", "4", "0", "0.666666666666667", "0.666666666666667", "위험", "Y", "2", "-1", "0", "데이터 확인"]])
     write(q, "ResidualSupply", "SupplyType SupplyID PartID TotalQty AllocatedQty ResidualQty".split(), [["Inbound", "IB-001", "PART-001", "5", "5", "0"]])
-    write(q, "OptionCompare", "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost TotalCost Badge".split(),
-          [["OPT-T", "EV-B", "PART-001", "Transfer", "Y", "0", "1", "35", "35", ""], ["OPT-E", "EV-B", "PART-001", "Expedite", "Y", "", "", "120", "", "비교 불가"]])
+    write(q, "OptionCompare", "OptionID EventID PartID OptionType CoversShortfall DelayDays MarginDays AddCost TotalCost Badge ShipBy LowestCost".split(),
+          [["OPT-T", "EV-B", "PART-001", "Transfer", "Y", "0", "1", "35", "35", "", "2026-12-10", "Y"],
+           ["OPT-E", "EV-B", "PART-001", "Expedite", "Y", "", "", "120", "", "비교 불가", "", ""]])
     write(q, "Breakeven", "OptionLow OptionHigh PerDay Note".split(), [["OPT-T", "OPT-E", "", "교차 없음, 우세안 = OPT-T"], ["OPT-E", "OPT-R", "13.333", ""]])
     write(q, "Kpi", "Metric Scope Value".split(), [["KpiFillCurrent", "ALL", "0.75"], ["KpiInventoryAccuracy", "ALL", "0.666666666666667"], ["KpiFillCurrent", "PART-001", "0.75"]])
     write(q, "DQ_Issues", "RuleID Severity TableName RowKey Detail".split(),
@@ -84,13 +85,30 @@ class TestExpected(unittest.TestCase):
         self.assertEqual([r[0][0], r[1][0]], ["D-02", "D-03"])
         self.assertEqual(r[0][12:14], ["●Q04", ""])          # OPT-T는 (EV-B, PART-001) 줄에 점
         self.assertEqual(r[1][12:14], ["●Q02", ""])          # CC-2는 PART-002의 모든 줄
-        self.assertEqual(r[1][10], "데이터 불완전")
+        self.assertEqual(r[0][5:7], ["D-4", "5"])                # 남은 날, 부족 수량
+        self.assertEqual(r[0][11], "대응안 선택: OPT-T")
+        self.assertEqual(r[1][5], "D+1")                         # 필요일 지남
+        self.assertEqual(r[1][11], "데이터 확인")
+        self.assertEqual(r[2][0], "")                            # D-01 정상·조치 없음은 목록에 없다
+
+    def test_normal_line_with_action_listed_last(self):
+        import csv as _c
+        p = os.path.join(self.q, "LineStatus.csv")
+        rows = list(_c.reader(open(p, encoding="utf-8")))
+        rows[1][11], rows[1][15] = "Y", "데이터 확인"             # D-01: 정상이지만 데이터 불완전
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            _c.writer(f, lineterminator="\n").writerows(rows)
+        r = dc.expected(self.q, self.i, None)["dash_risk"]
+        self.assertEqual([x[0] for x in r[:3]], ["D-02", "D-03", "D-01"])
+        self.assertEqual(r[2][10:12], ["정상", "데이터 확인"])
 
     def test_dq_severity_order(self):
         self.assertEqual([x[0] for x in self.E["dash_dq"][:3]], ["Q04", "Q02", "I01"])
 
     def test_options_and_breakeven(self):
         self.assertEqual(self.E["dash_opts"][1][5:9], ["비교 불가", "–", "120", "비교 불가"])
+        self.assertEqual(self.E["dash_opts"][0][10:12], ["2026-12-10", "최저"])
+        self.assertEqual(self.E["dash_opts"][1][10:12], ["–", ""])
         self.assertEqual(self.E["dash_be"][0][2], "교차 없음, 우세안 = OPT-T")
         self.assertEqual(self.E["dash_be"][1][2], "13.33")
 
@@ -138,10 +156,10 @@ class TestCompare(unittest.TestCase):
 
     def test_golden(self):
         golden = {"states": {"S0": {"EventStatus": {"rows": [{"EventID": "EV-B", "ReadinessCurrent": "0.5", "ReadinessOnTime": "0.5", "EventStatus": "위험"}]},
-                                    "OptionCompare": {"rows": [{"OptionID": "OPT-T", "TotalCost": "35"}]},
+                                    "OptionCompare": {"rows": [{"OptionID": "OPT-T", "TotalCost": "35", "ShipBy": "2026-12-10", "LowestCost": "Y"}]},
                                     "Breakeven": {"rows": [{"OptionLow": "OPT-E", "OptionHigh": "OPT-R", "PerDay": "13.33"}]},
                                     "DQ_Issues": {"complete": True, "rows": [{"RuleID": "Q02", "RowKey": "CC-2"}]},
-                                    "LineStatus": {"rows": [{"DemandID": "D-01", "LineStatus": "정상"}, {"DemandID": "D-02", "LineStatus": "위험"}]}}}}
+                                    "LineStatus": {"rows": [{"DemandID": "D-01", "LineStatus": "정상"}, {"DemandID": "D-02", "LineStatus": "위험", "NextAction": "대응안 선택: OPT-T", "ShortQty": "5", "DaysToNeed": "4"}]}}}}
         sel = [{"Sel": "ALL", "Name": "dash_kpi_fill", "Text": "75.00%"}]
         res = dc.golden_check(dash_from(self.E), "S0", golden, self.E, sel)
         bad = [r for r in res if r[4] == "FAIL"]

@@ -6,7 +6,7 @@
 
 ```
 python -I verify/spec_calc.py <입력폴더> <출력폴더>        # 종료 코드 0 정상 / 1 불변식 위반 / 2 입력 오류
-python -I verify/test_spec_calc.py                          # 시험 94개 (python -m unittest verify/test_spec_calc.py 도 됨)
+python -I verify/test_spec_calc.py                          # 시험 105개 (python -m unittest verify/test_spec_calc.py 도 됨)
 ```
 
 주의: `python -I -m unittest verify/test_spec_calc.py`는 `-I`가 현재 폴더를 import 경로에서 빼서 `No module named 'verify'`로 실패한다. 시험 파일을 직접 실행하면 된다.
@@ -35,3 +35,8 @@ python -I verify/test_spec_calc.py                          # 시험 94개 (pyth
 18. [해석] **Transfer 출발 센터 Q08(결정 1)**: 상태와 관계없이 Transfer 행 전체(Proposed 포함)를 격리한다. 출발 센터 비교는 Trim·대문자 정규화 후다. Expedite는 출발 센터가 의미 없어 대상이 아니다.
 19. [해석] **미래 스냅샷 Q07(결정 2)**: RowKey는 Inventory 복합 키(`PartID|CenterID|SnapshotDate`). 제외된 행은 Q08이 아니며 자재 존재 판단(결정 5)에는 쓰인다.
 20. [해석] **입고 격리(결정 3)**: Received의 `ReceivedQty` 공란과 0을 모두 격리한다(기존에는 공란을 0으로 보고 통과). 센터가 주창고가 아닌 행도 행 단위 격리 규칙은 똑같이 적용한다.
+21. [해석] **6.7 SpareOtherCenters 차감 이관 범위**: `T_c`는 출발 센터·자재가 같은 Transfer(Selected·Shipped·Received, 격리 제외)면 **이벤트 상태(Done·Cancelled 포함)와 관계없이** 뺀다. 6.7 3항이 이벤트 조건을 두지 않았고 Q04의 "이관 가능량" 차감과 같은 목록을 쓰기 때문이다. 대상 센터는 미래 스냅샷(결정 2)을 뺀 최신 스냅샷이 남은 주창고 외 센터다(미래 스냅샷만 있는 센터는 기여 0). OnHand 음수는 0으로 바꾼 뒤 `max(0, OnHand − Reserve − T)`.
+22. [해석] **6.7 LowestCost 묶음과 후보**: "유효 수요 줄"은 LineStatus에 나오는 줄(활성 이벤트, 비격리)이다. 후보 제외 조건 "DQ_Issues에 그 OptionID의 Q04·Q08 행"은 `TableName=ResponseOptions`인 행만 본다(다른 표의 같은 키 문자열과 섞이지 않게). Q08 안은 이미 OptionCompare 행이 없다. 활성 Reschedule이 있는 줄에서도 이관·긴급 후보는 그대로 비교한다(6.7이 예외를 두지 않음).
+23. [해석] **6.7 NextAction 4번 "진행 중 안"**: 2단계 배정 후보(`chosen`: 활성 이벤트, Selected·Shipped, Q04 아님, Q06이면 OptionID 첫 건)와 활성 Reschedule(Selected, 활성 이벤트, 둘 이상이면 첫 건) 가운데 OptionID 오름차순 첫 건. Received 이관·긴급은 재고 풀로 들어가므로 진행 중이 아니다. 부족분이 0이라 실제 배정 수량이 0이어도 후보이면 진행 중으로 본다(그런 줄은 대부분 1번 "정상"에서 먼저 끝난다).
+24. [해석] **6.7 ShipBy**: Transfer/Expedite만, 주어진 ETA·파생 ETA와 무관하게 `TransitDays`·`CustomsDays` 두 값만 본다. 수요 줄이 없는(비활성 이벤트 포함) 안은 빈 값.
+25. [해석] **ShortQty ≥ 0 불변식**: `ShortQty = Qty − OnTimeQty`이고 불변식2(`OnTimeQty ≤ Qty`)가 이미 같은 조건을 검사하므로 별도 불변식을 더하지 않았다.

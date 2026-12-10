@@ -65,13 +65,26 @@ table OptionCompare
 		summarizeBy: none
 		sourceColumn: Badge
 
+	column ShipBy
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000510
+		summarizeBy: none
+		sourceColumn: ShipBy
+
+	column LowestCost
+		dataType: string
+		lineageTag: 6f1d7a10-0003-4000-8000-000000000511
+		summarizeBy: none
+		sourceColumn: LowestCost
+
 	partition OptionCompare = m
 		mode: import
 		source =
 				let
 				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="OptionCompare", Kind="Sheet"]}[Data],
-				    Typed = Table.TransformColumnTypes(Sheet, {{"OptionID", type text}, {"EventID", type text}, {"PartID", type text}, {"OptionType", type text}, {"CoversShortfall", type text}, {"DelayDays", Int64.Type}, {"MarginDays", Int64.Type}, {"AddCost", type nullable number}, {"TotalCost", type nullable number}, {"Badge", type text}}, "en-US")
+				    Typed = Table.TransformColumnTypes(Sheet, {{"OptionID", type text}, {"EventID", type text}, {"PartID", type text}, {"OptionType", type text}, {"CoversShortfall", type text}, {"DelayDays", Int64.Type}, {"MarginDays", Int64.Type}, {"AddCost", type nullable number}, {"TotalCost", type nullable number}, {"Badge", type text}, {"ShipBy", type nullable date}, {"LowestCost", type text}}, "en-US")
 				in
 				    Typed
 
