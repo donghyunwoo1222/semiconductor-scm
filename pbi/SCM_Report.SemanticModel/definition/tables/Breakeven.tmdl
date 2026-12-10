@@ -30,7 +30,7 @@ table Breakeven
 		mode: import
 		source =
 				let
-				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="Breakeven", Kind="Sheet"]}[Data],
 				    Typed = Table.TransformColumnTypes(Sheet, {{"OptionLow", type text}, {"OptionHigh", type text}, {"PerDay", type nullable number}, {"Note", type text}}, "en-US")
 				in

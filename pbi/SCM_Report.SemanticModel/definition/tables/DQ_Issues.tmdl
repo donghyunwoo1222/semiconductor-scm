@@ -35,7 +35,7 @@ table DQ_Issues
 		mode: import
 		source =
 				let
-				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="DQ_Issues", Kind="Sheet"]}[Data],
 				    Typed = Table.TransformColumnTypes(Sheet, {{"RuleID", type text}, {"Severity", type text}, {"TableName", type text}, {"RowKey", type text}, {"Detail", type text}}, "en-US")
 				in

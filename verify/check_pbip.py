@@ -217,7 +217,8 @@ def check(pbi, contract):
     for m, (t, dax) in allmeas.items():
         if not dax.strip():
             bad(f"측정값 {m}: 식이 비었다(들여쓰기 확인)")
-        if m.startswith("Kpi") and f'Kpi[Metric] = "{m}"' not in dax:
+        # 표 이름은 'Kpi'(따옴표)로 쓴다: Desktop 실측에서 따옴표 없는 Kpi[...]가 구문 오류였다(이슈 #15)
+        if m.startswith("Kpi") and f"'Kpi'[Metric] = \"{m}\"" not in dax:
             bad(f"측정값 {m}: 자기 Metric 문자열을 읽지 않는다")
         for fn in re.findall(r"\b([A-Za-z_]+)\s*\(", dax):
             if fn.upper() not in DAX_OK:

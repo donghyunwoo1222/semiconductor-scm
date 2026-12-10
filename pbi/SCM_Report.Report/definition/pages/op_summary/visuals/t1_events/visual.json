@@ -91,13 +91,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "EventStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "EventStatus"
+                                        }
+                                      },
+                                      "Property": "EventStatus"
                                     }
                                   },
-                                  "Property": "EventStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -118,13 +123,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "EventStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "EventStatus"
+                                        }
+                                      },
+                                      "Property": "EventStatus"
                                     }
                                   },
-                                  "Property": "EventStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -145,13 +155,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "EventStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "EventStatus"
+                                        }
+                                      },
+                                      "Property": "EventStatus"
                                     }
                                   },
-                                  "Property": "EventStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {
@@ -172,13 +187,18 @@
                             "Comparison": {
                               "ComparisonKind": 0,
                               "Left": {
-                                "Column": {
+                                "Aggregation": {
                                   "Expression": {
-                                    "SourceRef": {
-                                      "Entity": "EventStatus"
+                                    "Column": {
+                                      "Expression": {
+                                        "SourceRef": {
+                                          "Entity": "EventStatus"
+                                        }
+                                      },
+                                      "Property": "EventStatus"
                                     }
                                   },
-                                  "Property": "EventStatus"
+                                  "Function": 3
                                 }
                               },
                               "Right": {

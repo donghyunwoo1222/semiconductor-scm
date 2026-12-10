@@ -69,7 +69,7 @@ table OptionCompare
 		mode: import
 		source =
 				let
-				    Source = Excel.Workbook(File.Contents(ExcelPath), null, true),
+				    Source = Excel.Workbook(File.Contents(ExcelPath), true, true),
 				    Sheet = Source{[Item="OptionCompare", Kind="Sheet"]}[Data],
 				    Typed = Table.TransformColumnTypes(Sheet, {{"OptionID", type text}, {"EventID", type text}, {"PartID", type text}, {"OptionType", type text}, {"CoversShortfall", type text}, {"DelayDays", Int64.Type}, {"MarginDays", Int64.Type}, {"AddCost", type nullable number}, {"TotalCost", type nullable number}, {"Badge", type text}}, "en-US")
 				in
