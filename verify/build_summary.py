@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -140,18 +141,27 @@ def to_html(md: str, base: Path) -> str:
     return f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{TITLE}</title><style>{CSS}</style></head><body>{"".join(secs)}{SCRIPT}</body></html>'
 
 
-def run_edge(args):
-    return subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--no-sandbox", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+def run_edge(args, profile):
+    # 별도 프로필: 사용자가 Edge를 띄워 두면 인쇄가 그 창으로 넘어가 PDF가 안 써지거나 늦게 써진다(2026-12-10 실측)
+    return subprocess.run([str(EDGE), "--headless=new", "--disable-gpu", "--no-sandbox", f"--user-data-dir={profile}", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
 
 
 def build():
     md = SRC.read_text(encoding="utf-8")
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:  # Edge가 프로필 폴더를 잠시 잡고 있음
         h = Path(td) / "summary.html"
         h.write_text(to_html(md, SRC.parent), encoding="utf-8")
-        run_edge(["--no-pdf-header-footer", f"--print-to-pdf={OUT}", h.as_uri()])
-        dom = run_edge(["--virtual-time-budget=5000", "--dump-dom", h.as_uri()]).stdout
+        prof = Path(td) / "edge_profile"
+        OUT.unlink(missing_ok=True)  # 옛 PDF를 새것으로 착각하지 않게
+        run_edge(["--no-pdf-header-footer", f"--print-to-pdf={OUT}", h.as_uri()], prof)
+        for _ in range(60):  # Edge가 돌아온 뒤에 파일을 쓰는 경우가 있어 최대 60초 기다린다
+            if OUT.exists() and OUT.stat().st_size > 0:
+                break
+            time.sleep(1)
+        else:
+            sys.exit("PDF가 만들어지지 않았다: " + str(OUT))
+        dom = run_edge(["--virtual-time-budget=5000", "--dump-dom", h.as_uri()], prof).stdout
     over = re.findall(r'<section class="page"[^>]*data-overflow="(\d+)"', dom)
     return over
 
