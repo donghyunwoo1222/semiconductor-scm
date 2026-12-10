@@ -648,9 +648,8 @@ def compute(c, S, dq):
 
     for p in parts:
         residual("Stock", p, p, total_stock[p])
-    for o in options:
-        if (o["Type"] in ("Transfer", "Expedite") and o["Status"] in ("Selected", "Shipped") and o["EventID"] in active
-                and o["OptionID"] not in q04):
+    for o in options:  # 결정 A2: Q06으로 밀린 둘째 이후 안은 행을 만들지 않는다(첫 건 chosen만)
+        if chosen.get((o["EventID"], o["PartID"])) is o:
             residual("Option", o["OptionID"], o["PartID"], o["Qty"])
     for p in sorted(lots):
         for lot in lots[p]:
