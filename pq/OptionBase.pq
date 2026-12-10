@@ -2,7 +2,7 @@
 // Step: 줄·이벤트 조회 → 지연일(유형별) → 부족분·CoversShortfall → 여유일 → 배지 → 총비용(DelayCostPerDay는 Cfg, 가정값). 리드타임 값(모드·Incoterm·운송일·통관일·ETA·EtaStatus)은 보존만 한다(가상 확률 없음).
 // 해석(계약서에 명시 없음): 줄(LineStatus)이 없는 Transfer/Expedite는 지연일 null(비교 불가)·CoversShortfall N, 지연일을 못 구하는 Reschedule도 비교 불가.
 let
-    L = Table.Buffer(LineStatus),
+    L = Table.Buffer(LineBase),
     Ev = Table.Buffer(stg_Events),
     // Reschedule의 활성 상태는 Selected뿐(계약서 6.6)이라 Shipped·Received 행은 비교에서 뺀다(Q08 표시는 OptionTransition·#10).
     O = Table.SelectRows(stg_ResponseOptions, (o) => o[Status] <> "Rejected" and o[Status] <> "Cancelled" and not (o[OptionType] = "Reschedule" and (o[Status] = "Shipped" or o[Status] = "Received"))),

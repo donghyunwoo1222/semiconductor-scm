@@ -14,7 +14,7 @@ let
     isActive = (o as record) as logical =>
         List.Contains(ActiveEvents, o[EventID]) and (if o[OptionType] = "Reschedule" then o[Status] = "Selected" else List.Contains({"Selected", "Shipped", "Received"}, o[Status])),
     family = (o as record) as text => if o[OptionType] = "Reschedule" then "R" else "S",
-    L = Table.Buffer(LineStatus),
+    L = Table.Buffer(LineBase),
     ln = (e as text, p as text) as nullable record => List.First(Table.ToRecords(Table.SelectRows(L, (l) => l[EventID] = e and l[PartID] = p))),
 
     Q01 = List.Transform(Table.ToRecords(Table.SelectRows(stg_Inbound, (b) => b[Status] = "Open" and b[ETA] = null)),

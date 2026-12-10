@@ -1,23 +1,33 @@
-// 줄별 확보 전망과 상태(계약서 6.4). DemandSorted 순서의 줄마다 Allocation에서 CurrentQty·OnTimeQty·MissingEtaQty를 집계한다.
-// 줄 상태 ①정상(OnTime ≥ Qty) ②확인 필요(OnTime+MissingEta ≥ Qty) ③위험(필수) ④비필수 부족 를 순서대로 평가한다. DataIncomplete(5장 5·6.4): Quarantine의 모든 표 격리 행(Demand 포함)과 같은 EventID 또는 같은 PartID인 줄, 또는 상태 전이 위반 Q08(OptionTransition)이 걸린 (이벤트, 자재) 줄이면 Y. Q04는 바꾸지 않는다. 표시만 한다.
+// 결과 표 LineStatus(계약서 7장) = LineBase(6.4 값) + 실무 조치 열(6.7: ShortQty, DaysToNeed, SpareOtherCenters, NextAction). 6.4 값은 바꾸지 않는다.
+// SpareOtherCenters: 주창고 외 센터마다 max(0, OnHand − Reserve − 그 센터 출발 Selected·Shipped·Received Transfer 합)을 자재별로 더한다(stg_*는 격리 행 제외, OnHand는 이미 max(0)).
+// NextAction: 6.7 6항을 순서대로. 진행 중 안 = Allocation 2단계 공급(Q04·Q06 반영됨) + Status Selected인 Reschedule, OptionID 첫 건. 최저안은 OptionCompare[LowestCost].
 let
-    A = Table.Buffer(Allocation),
-    QEv = List.Buffer(List.RemoveNulls(Table.Column(Quarantine, "EventID"))),
-    QPt = List.Buffer(List.RemoveNulls(Table.Column(Quarantine, "PartID"))),
-    Bad = Table.Column(OptionTransition, "RowKey"),
-    TKeys = List.Buffer(List.Transform(Table.ToRecords(Table.SelectRows(stg_ResponseOptions, (o) => List.Contains(Bad, o[OptionID]))), (o) => o[EventID] & "/" & o[PartID])),
-    sumQty = (t as table) as number => List.Sum(Table.Column(t, "AllocQty")) ?? 0,
-    // 정시 = Stage 1 + (Stage 2·3 중 ETA가 있고 유효 필요일 이내, 당일 포함). ETA 공란은 정시로 세지 않는다.
-    mk = (d as record) as record =>
-        let mine = Table.SelectRows(A, (a) => a[DemandID] = d[DemandID]),
-            late = Table.SelectRows(mine, (a) => a[Stage] <> 1),
-            cur = sumQty(Table.SelectRows(mine, (a) => a[Stage] = 1)),
-            onT = cur + sumQty(Table.SelectRows(late, (a) => a[SupplyEta] <> null and a[SupplyEta] <= d[EffectiveNeedDate])),
-            miss = sumQty(Table.SelectRows(late, (a) => a[SupplyEta] = null)),
-            st = if onT >= d[Qty] then "정상" else if onT + miss >= d[Qty] then "확인 필요" else if d[IsRequired] = "Y" then "위험" else "비필수 부족",
-            inc = if List.Contains(QEv, d[EventID]) or List.Contains(QPt, d[PartID]) or List.Contains(TKeys, d[EventID] & "/" & d[PartID]) then "Y" else "N"
-        in [DemandID = d[DemandID], EventID = d[EventID], PartID = d[PartID], Qty = d[Qty], EffectiveNeedDate = d[EffectiveNeedDate],
-            CurrentQty = cur, OnTimeQty = onT, MissingEtaQty = miss, FillCurrent = cur / d[Qty], FillOnTime = onT / d[Qty], LineStatus = st, DataIncomplete = inc],
-    Schema = type table [DemandID = text, EventID = text, PartID = text, Qty = Int64.Type, EffectiveNeedDate = date, CurrentQty = Int64.Type, OnTimeQty = Int64.Type, MissingEtaQty = Int64.Type, FillCurrent = number, FillOnTime = number, LineStatus = text, DataIncomplete = text]
+    L = Table.Buffer(LineBase),
+    PC = Cfg[PrimaryCenter],
+    Asof = Cfg[AsOfDate],
+    Inv = Table.Buffer(Table.SelectRows(stg_Inventory, (i) => i[CenterID] <> PC)),
+    RO = Table.Buffer(stg_ResponseOptions),
+    Held = Table.Buffer(Table.SelectRows(RO, (o) => o[OptionType] = "Transfer" and List.Contains({"Selected", "Shipped", "Received"}, o[Status]))),
+    spare = (p as text) as number => List.Sum(List.Transform(Table.ToRecords(Table.SelectRows(Inv, (i) => i[PartID] = p)), (i) =>
+        List.Max({0, i[OnHandQty] - (i[ReserveQty] ?? 0) - (List.Sum(Table.Column(Table.SelectRows(Held, (o) => o[PartID] = p and o[SourceCenterID] = i[CenterID]), "Qty")) ?? 0)}))) ?? 0,
+    S2 = Table.Buffer(Table.SelectRows(Allocation, (a) => a[Stage] = 2)),
+    Resch = Table.Buffer(Table.SelectRows(RO, (o) => o[OptionType] = "Reschedule" and o[Status] = "Selected")),
+    Low = Table.Buffer(Table.SelectRows(OptionCompare, (o) => o[LowestCost] = "Y")),
+    next = (l as record, short as number, sp as number) as text =>
+        let tracked = List.Sort(Table.Column(Table.SelectRows(S2, (a) => a[DemandID] = l[DemandID]), "SupplyID")
+                                & Table.Column(Table.SelectRows(Resch, (o) => o[EventID] = l[EventID] and o[PartID] = l[PartID]), "OptionID")),
+            low = Table.Column(Table.SelectRows(Low, (o) => o[EventID] = l[EventID] and o[PartID] = l[PartID]), "OptionID")
+        in if l[LineStatus] = "정상" and l[DataIncomplete] <> "Y" then ""
+           else if l[DataIncomplete] = "Y" then "데이터 확인"
+           else if l[LineStatus] = "확인 필요" then "ETA 확인"
+           else if not List.IsEmpty(tracked) then "대응안 추적: " & tracked{0}
+           else if not List.IsEmpty(low) then "대응안 선택: " & List.Min(low)
+           else if sp >= short then "이관안 등록"
+           else "대응안 발굴",
+    mk = (l as record) as record =>
+        let short = l[Qty] - l[OnTimeQty], sp = spare(l[PartID])
+        in l & [ShortQty = short, DaysToNeed = Duration.Days(l[EffectiveNeedDate] - Asof), SpareOtherCenters = sp, NextAction = next(l, short, sp)],
+    Schema = type table [DemandID = text, EventID = text, PartID = text, Qty = Int64.Type, EffectiveNeedDate = date, CurrentQty = Int64.Type, OnTimeQty = Int64.Type, MissingEtaQty = Int64.Type,
+        FillCurrent = number, FillOnTime = number, LineStatus = text, DataIncomplete = text, ShortQty = Int64.Type, DaysToNeed = Int64.Type, SpareOtherCenters = Int64.Type, NextAction = text]
 in
-    Table.FromRecords(List.Transform(Table.ToRecords(DemandSorted), mk), Schema)
+    Table.FromRecords(List.Transform(Table.ToRecords(L), mk), Schema)

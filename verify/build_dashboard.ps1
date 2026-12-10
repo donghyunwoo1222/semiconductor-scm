@@ -45,6 +45,8 @@ try {
     $ws.Columns.Item(1).ColumnWidth = 2
     $ws.Range('B:Z').ColumnWidth = 9.5
     $ws.Range('AA:AI').ColumnWidth = 10
+    $ws.Columns.Item(13).ColumnWidth = 19     # M열: 다음 조치 문구('대응안 선택: OPT-T')가 잘리지 않게
+    $ws.Range('U:AA').ColumnWidth = 11
 
     function F([string]$a, [string]$f) { try { $ws.Range($a).Formula = $f } catch { throw "수식 오류 $a : $($_.Exception.Message) :: $f" } }
     function FA([string]$a, [string]$f) { try { $ws.Range($a).FormulaArray = $f } catch { throw "배열 수식 오류 $a : $($_.Exception.Message) :: $f" } }
@@ -73,10 +75,11 @@ try {
     # ===== 보조 이름(구조적 참조를 줄여 수식 길이를 줄인다) =====
     NmF 'dashh_lsst' '=rt_LineStatus[LineStatus]'
     NmF 'dashh_lsid' '=rt_LineStatus[DemandID]'
+    NmF 'dashh_lsna' '=rt_LineStatus[NextAction]'
     NmF 'dashh_dqsev' '=rt_DQ_Issues[Severity]'
     NmF 'dashh_dqid' '=rt_DQ_Issues[RuleID]'
-    # 정렬 키 = 순위 + 표 행 번호/(행 수+1). 순위: 줄 상태 위험<확인 필요<비필수 부족, 심각도 오류<경고<정보. 같은 순위는 표 순서
-    NmF 'dashh_lskey' '=IF(ISNUMBER(MATCH(dashh_lsst,{"위험","확인 필요","비필수 부족"},0))*(dashh_lsid<>""),MATCH(dashh_lsst,{"위험","확인 필요","비필수 부족"},0)+(ROW(dashh_lsst)-ROW(LineStatus!$A$1))/(ROWS(dashh_lsst)+1))'
+    # 정렬 키 = 순위 + 표 행 번호/(행 수+1). 순위: 줄 상태 위험<확인 필요<비필수 부족<정상(다음 조치가 있는 정상 줄만, 예: 데이터 확인), 심각도 오류<경고<정보. 같은 순위는 표 순서
+    NmF 'dashh_lskey' '=IF(ISNUMBER(MATCH(dashh_lsst,{"위험","확인 필요","비필수 부족","정상"},0))*(dashh_lsid<>"")*(((dashh_lsst<>"정상")+(dashh_lsna<>""))>0),MATCH(dashh_lsst,{"위험","확인 필요","비필수 부족","정상"},0)+(ROW(dashh_lsst)-ROW(LineStatus!$A$1))/(ROWS(dashh_lsst)+1))'
     NmF 'dashh_dqkey' '=IF(ISNUMBER(MATCH(dashh_dqsev,{"오류","경고","정보"},0))*(dashh_dqid<>""),MATCH(dashh_dqsev,{"오류","경고","정보"},0)+(ROW(dashh_dqsev)-ROW(DQ_Issues!$A$1))/(ROWS(dashh_dqsev)+1))'
 
     # ===== 상단 띠 =====
@@ -137,16 +140,18 @@ try {
     F 'H21' '="표시 "&MIN(ROWS(rt_ResidualSupply),ROWS(H13:H20))&"/"&COUNTIFS(rt_ResidualSupply[SupplyID],"<>")&"건"'; $ws.Range('H21').Font.Color = 0x777777
 
     # ===== 위험 목록 =====
-    Title 'B23' '위험 목록 (LineStatus가 정상이 아닌 줄: 위험 > 확인 필요 > 비필수 부족, 같은 상태는 결과 표 순서)'
-    $h = 'B24', 'C24', 'D24', 'E24', 'F24', 'G24', 'H24', 'I24', 'J24', 'L24', 'N24'
-    $t = '수요', '이벤트', '자재', '수량', '필요일', '현재 수량', '정시 수량', 'ETA 누락', '줄 상태 [계산]', '배지', '경고 점(자재 단위, 최대 2)'
+    Title 'B23' '조치 목록 (정상이 아니거나 다음 조치가 있는 줄: 위험 > 확인 필요 > 비필수 부족 > 정상, 같은 상태는 결과 표 순서. 다음 조치는 계약서 6.7 규칙)'
+    $h = 'B24', 'C24', 'D24', 'E24', 'F24', 'G24', 'H24', 'I24', 'J24', 'K24', 'L24', 'M24', 'N24'
+    $t = '수요', '이벤트', '자재', '수량', '필요일', '남은 날 [계산]', '부족 수량 [계산]', '현재 수량', '정시 수량', 'ETA 누락', '줄 상태 [계산]', '다음 조치 [계산]', '경고 점(자재 단위, 최대 2)'
     for ($i = 0; $i -lt $h.Count; $i++) { T $h[$i] $t[$i] }
     Hdr 'B24:O24' '계산'
     T 'AB24' '보조: 위험 목록 표 행 번호'
     F 'AB25:AB34' '=IFERROR(ROUND(MOD(SMALL(dashh_lskey,ROWS(AB$25:AB25)),1)*(ROWS(dashh_lsst)+1),0),"")'
-    foreach ($p in @(@('B', 'DemandID'), @('C', 'EventID'), @('D', 'PartID'), @('E', 'Qty'), @('F', 'EffectiveNeedDate'), @('G', 'CurrentQty'), @('H', 'OnTimeQty'), @('I', 'MissingEtaQty'), @('J', 'LineStatus'))) { ColSorted $p[0] 25 34 'AB' 'rt_LineStatus' $p[1] '' }
+    foreach ($p in @(@('B', 'DemandID'), @('C', 'EventID'), @('D', 'PartID'), @('E', 'Qty'), @('F', 'EffectiveNeedDate'), @('H', 'ShortQty'), @('I', 'CurrentQty'), @('J', 'OnTimeQty'), @('K', 'MissingEtaQty'), @('L', 'LineStatus'), @('M', 'NextAction'))) { ColSorted $p[0] 25 34 'AB' 'rt_LineStatus' $p[1] '' }
     Fmt 'F25:F34' 'yyyy-mm-dd'
-    F 'L25:L34' '=IF($AB25="","",IF(INDEX(rt_LineStatus[DataIncomplete],$AB25)="Y","데이터 불완전",""))'
+    # 남은 날: DaysToNeed n -> D-n, 필요일이 지났으면 D+n (데이터 불완전은 다음 조치 '데이터 확인'으로 보인다)
+    $dv = 'INDEX(rt_LineStatus[DaysToNeed],$AB25)'
+    F 'G25:G34' "=IF(`$AB25=`"`",`"`",IF($dv=`"`",`"`",IF($dv<0,`"D+`"&-$dv,`"D-`"&$dv)))"
     # 경고 점: 같은 자재의 DQ 행(대응안은 (이벤트, 자재), 실사는 자재)에서 앞의 2건
     for ($r = 25; $r -le 34; $r++) {
         $cond = "IF((dashh_dqpart=INDEX(rt_LineStatus[PartID],`$AB$r))*(((dashh_dqev=`"`")+(dashh_dqev=INDEX(rt_LineStatus[EventID],`$AB$r)))>0),ROW(dashh_dqpart))"
@@ -168,15 +173,19 @@ try {
 
     # ===== 대응 비교(우상) =====
     Title 'P10' '대응 비교 (OptionCompare, 부족분을 채우는 안끼리 비교)'
-    $t = '안', '이벤트', '자재', '유형', '충족', '지연일 [계산]', '여유일 [계산]', '추가비용 [입력]', '총비용 [계산, 단가 가정 포함]', '배지'
-    $h = 'P11', 'Q11', 'R11', 'S11', 'T11', 'U11', 'V11', 'W11', 'X11', 'Y11'
+    $t = '안', '이벤트', '자재', '유형', '충족', '지연일 [계산]', '여유일 [계산]', '추가비용 [입력]', '총비용 [계산, 단가 가정 포함]', '배지', '출고 마감일 [계산]', '최저 총비용 [계산]'
+    $h = 'P11', 'Q11', 'R11', 'S11', 'T11', 'U11', 'V11', 'W11', 'X11', 'Y11', 'Z11', 'AA11'
     for ($i = 0; $i -lt $h.Count; $i++) { T $h[$i] $t[$i] }
-    Hdr 'P11:Z11' '계산'; Hdr 'W11' '입력'
+    Hdr 'P11:AA11' '계산'; Hdr 'W11' '입력'
     ColRow 'P' 12 19 'rt_OptionCompare' 'OptionID' '' ''
     foreach ($p in @(@('Q', 'EventID', ''), @('R', 'PartID', ''), @('S', 'OptionType', ''), @('T', 'CoversShortfall', ''), @('U', 'DelayDays', '비교 불가'), @('V', 'MarginDays', '–'), @('W', 'AddCost', ''), @('X', 'TotalCost', '비교 불가'), @('Y', 'Badge', ''))) {
         ColRow $p[0] 12 19 'rt_OptionCompare' $p[1] '$P12' $p[2]
     }
-    Nm 'dash_opts' 'P12:Y19'
+    ColRow 'Z' 12 19 'rt_OptionCompare' 'ShipBy' '$P12' '–'
+    Fmt 'Z12:Z19' 'yyyy-mm-dd'
+    # 최저 총비용(계약서 6.7): Y만 '최저'로 보인다. 권고가 아니라 가정 단가 기준 비용 최저다
+    F 'AA12:AA19' '=IF($P12="","",IF(INDEX(rt_OptionCompare[LowestCost],ROWS(AA$12:AA12))="Y","최저",""))'
+    Nm 'dash_opts' 'P12:AA19'
     F 'P20' '="표시 "&MIN(ROWS(rt_OptionCompare),ROWS(P12:P19))&"/"&COUNTIFS(rt_OptionCompare[OptionID],"<>")&"건"'; $ws.Range('P20').Font.Color = 0x777777
 
     Title 'P22' '손익분기 (Breakeven: 하루 지연 손실이 이 값을 넘으면 비용이 낮은 안이 불리)'
@@ -250,16 +259,20 @@ try {
         $fc = $ws.Range($rng).FormatConditions.Add(1, 3, "=`"$text`"")
         $fc.Interior.Color = $fill; $fc.Font.Color = $font; $fc.Font.Bold = $true
     }
-    foreach ($r in 'E13:E20', 'J25:J34') {
+    foreach ($r in 'E13:E20', 'L25:L34') {
         CF $r '위험' 0xCEC7FF 0x06009C; CF $r '확인 필요' 0x9CEBFF 0x00659C; CF $r '비필수 부족' 0xEDE1D6 0x555555; CF $r '정상' 0xCEEFC6 0x006100
     }
-    CF 'L25:L34' '데이터 불완전' 0x9CEBFF 0x00659C
+    CF 'M25:M34' '데이터 확인' 0x9CEBFF 0x00659C
+    $ws.Range('M25:M34').Font.Bold = $true
+    CF 'AA12:AA19' '최저' 0xCEEFC6 0x006100
     CF 'U12:U19' '비교 불가' 0xE6E6E6 0x555555; CF 'X12:X19' '비교 불가' 0xE6E6E6 0x555555
     try { [void]$ws.Range('C13:D20').FormatConditions.AddDatabar() } catch { Write-Output "WARN 데이터 막대 실패: $($_.Exception.Message)" }
-    foreach ($b in 'B12:F20', 'H12:M20', 'B24:O34', 'B38:M48', 'P11:Z19', 'P23:Z27', 'P31:Z39', 'P46:Z51', 'B52:D58') {
+    foreach ($b in 'B12:F20', 'H12:M20', 'B24:O34', 'B38:M48', 'P11:AA19', 'P23:Z27', 'P31:Z39', 'P46:Z51', 'B52:D58') {
         $bd = $ws.Range($b).Borders; $bd.Item(12).LineStyle = 1; $bd.Item(12).Color = 0xDDDDDD; $bd.Item(9).LineStyle = 1; $bd.Item(9).Color = 0xBBBBBB
     }
-    $ws.Range('B1:Z1').Interior.Color = 0xF7EBDD
+    $ws.Range('B1:AA1').Interior.Color = 0xF7EBDD
+    # 머리글이 '[설/정]'처럼 괄호 중간에서 꺾이지 않게: 상단 띠·KPI 머리글은 줄바꿈 없이 옆 빈 칸으로 넘긴다
+    foreach ($w in 'B2:Z2', 'B7:Q7') { $ws.Range($w).WrapText = $false }
     foreach ($rr in 2, 7, 11, 24) { $ws.Rows.Item($rr).RowHeight = 28 }
 
     # 화면 보기(숨김 Excel에서 창이 없을 수 있어 실패해도 계속)

@@ -3,7 +3,7 @@
 let
     Rank = {"위험", "확인 필요", "비필수 부족", "정상"},
     Req = Table.Buffer(Table.SelectColumns(DemandSorted, {"DemandID", "IsRequired"})),
-    L = Table.Buffer(Table.AddColumn(LineStatus, "IsRequired", (r) => Table.SelectRows(Req, (x) => x[DemandID] = r[DemandID]){0}[IsRequired], type text)),
+    L = Table.Buffer(Table.AddColumn(LineBase, "IsRequired", (r) => Table.SelectRows(Req, (x) => x[DemandID] = r[DemandID]){0}[IsRequired], type text)),
     Ev = Table.SelectRows(stg_Events, (e) => e[Status] = "Planned" or e[Status] = "Confirmed"),
     mk = (id as text) as record =>
         let ls = Table.SelectRows(L, (r) => r[EventID] = id),

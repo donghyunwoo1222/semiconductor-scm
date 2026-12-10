@@ -7,11 +7,12 @@
 - <내보낸 폴더>: export_dashboard.ps1 결과(dash_values.csv, dash_sel.csv). <결과 표 CSV 폴더>: refresh_export.ps1이 같은 실행에서 내보낸 8개 표(+선택 AvailableNow.csv).
 - 화면의 글자(Text)를 결과 표 값에서 만든 기대 글자와 정규화 없이 그대로 비교한다. 숫자는 화면 표시 자리수로 HALF_UP 반올림해 글자로 만든 뒤 비교한다
   (비율 0.00%, 손익분기 0.00). 정수·글자는 원문 그대로. 빈 칸 규칙: 데이터 없음 "자료 없음", ETA 없음 "비교 불가", 리드타임 라벨 없음 "–".
-- 위험 목록은 줄 상태 순위(위험>확인 필요>비필수 부족) 후 결과 표 순서, 경고 목록은 심각도 순위 후 결과 표 순서(DemandID·RuleID 순이 아니다).
+- 조치 목록(옛 위험 목록)은 정상이 아니거나 다음 조치가 있는 줄을 줄 상태 순위(위험>확인 필요>비필수 부족>정상) 후 결과 표 순서, 경고 목록은 심각도 순위 후 결과 표 순서(DemandID·RuleID 순이 아니다).
 - 같은 규칙(정렬·표시 용량)을 build_dashboard.ps1과 이 파일이 각자 갖는다. 계산이 아니라 표시 규칙이다.
 - 골든(verify/golden.json, 읽기만): 해당 상태의 골든 행이 화면에 같은 값으로 보이는지(이벤트 준비율, 총비용·지연일, 손익분기, 잔여 공급, 경고 목록, 줄 상태).
   S7a·S7b의 B 줄은 골든에 없으므로 결과 표 대사로만 본다.
 - 입력 CSV는 Settings·Returns·CycleCount·ResponseOptions(리드타임 라벨)를 읽는 데만 쓴다.
+- 조치 목록(계약서 6.7): 남은 날은 DaysToNeed n을 "D-n"(지났으면 "D+n")으로, 최저 총비용 Y는 "최저"로 보인다. 출고 마감일이 없으면 "–".
 """
 import argparse
 import csv
@@ -25,7 +26,7 @@ NOD = "자료 없음"
 CMP = "비교 불가"
 DASH = "–"
 CAP = {"events": 8, "resid": 8, "risk": 10, "dq": 10, "opts": 8, "be": 4, "lead": 8, "retlist": 5, "avail": 6}
-RISK_RANK = {"위험": 0, "확인 필요": 1, "비필수 부족": 2}
+RISK_RANK = {"위험": 0, "확인 필요": 1, "비필수 부족": 2, "정상": 3}  # 정상은 다음 조치가 있는 줄만(예: 데이터 확인)
 SEV_RANK = {"오류": 0, "경고": 1, "정보": 2}
 DQ_HELPER = 30  # 경고 점 매핑에 쓰는 DQ 앞쪽 행 수(보조 열 AD2:AD31)
 
@@ -68,6 +69,14 @@ def num2(s):
 
 def blank(s, alt=""):
     return alt if s in (None, "") else s
+
+
+def dday(s):
+    """DaysToNeed -> 'D-4' / 지났으면 'D+1'. 빈 값은 빈 칸."""
+    if s in (None, ""):
+        return ""
+    n = int(s)
+    return f"D-{n}" if n >= 0 else f"D+{-n}"
 
 
 def load_dash(path):
@@ -137,17 +146,18 @@ def expected(query, inp, avail):
                 out.append("●" + r["RuleID"])
         return (out + ["", ""])[:2]
 
-    sick = [r for r in line if r["DemandID"] != "" and r["LineStatus"] in RISK_RANK]
+    sick = [r for r in line if r["DemandID"] != "" and r["LineStatus"] in RISK_RANK and (r["LineStatus"] != "정상" or r["NextAction"] != "")]
     sick.sort(key=lambda r: RISK_RANK[r["LineStatus"]])  # 같은 상태는 결과 표 순서(안정 정렬)
     risk = []
     for r in sick:
-        risk.append([r["DemandID"], r["EventID"], r["PartID"], r["Qty"], r["EffectiveNeedDate"], r["CurrentQty"], r["OnTimeQty"], r["MissingEtaQty"],
-                     r["LineStatus"], "", "데이터 불완전" if r["DataIncomplete"] == "Y" else "", ""] + dots(r["PartID"], r["EventID"]))
+        risk.append([r["DemandID"], r["EventID"], r["PartID"], r["Qty"], r["EffectiveNeedDate"], dday(r["DaysToNeed"]), r["ShortQty"], r["CurrentQty"],
+                     r["OnTimeQty"], r["MissingEtaQty"], r["LineStatus"], r["NextAction"]] + dots(r["PartID"], r["EventID"]))
     E["dash_risk"] = pad(risk, CAP["risk"], 14)
     order = sorted([(SEV_RANK[r["Severity"]], i) for i, r in enumerate(dq) if r["Severity"] in SEV_RANK and r["RuleID"]])
     E["dash_dq"] = pad([[dq[i]["RuleID"], dq[i]["Severity"], dq[i]["TableName"], dq[i]["RowKey"], dq[i]["Detail"]] for _, i in order], CAP["dq"], 5)
     E["dash_opts"] = pad([[r["OptionID"], r["EventID"], r["PartID"], r["OptionType"], r["CoversShortfall"], blank(r["DelayDays"], CMP), blank(r["MarginDays"], DASH),
-                           r["AddCost"], blank(r["TotalCost"], CMP), r["Badge"]] for r in opt], CAP["opts"], 10)
+                           r["AddCost"], blank(r["TotalCost"], CMP), r["Badge"], blank(r["ShipBy"], DASH), "최저" if r["LowestCost"] == "Y" else ""] for r in opt],
+                          CAP["opts"], 12)
     bel = []
     for r in be:
         v = dec(r["PerDay"]) if r["PerDay"] != "" else None
@@ -224,12 +234,13 @@ def golden_check(dash, state, golden, E, sel_rows):
     for r in g.get("EventStatus", {}).get("rows", []):
         row = next((x for x in ev if x[0] == r["EventID"]), None)
         chk(f"EventStatus {r['EventID']}", None if row is None else row[1:4], [pct(r["ReadinessCurrent"]), pct(r["ReadinessOnTime"]), r["EventStatus"]])
-    op = block(dash, "dash_opts", CAP["opts"], 10)
+    op = block(dash, "dash_opts", CAP["opts"], 12)
     for r in g.get("OptionCompare", {}).get("rows", []):
         row = next((x for x in op if x[0] == r["OptionID"]), None)
-        for col, idx in (("TotalCost", 8), ("DelayDays", 5), ("MarginDays", 6), ("Badge", 9)):
+        shown = {"ShipBy": blank(r.get("ShipBy"), DASH), "LowestCost": "최저" if r.get("LowestCost") == "Y" else ""}
+        for col, idx in (("TotalCost", 8), ("DelayDays", 5), ("MarginDays", 6), ("Badge", 9), ("ShipBy", 10), ("LowestCost", 11)):
             if col in r:
-                chk(f"OptionCompare {r['OptionID']}.{col}", None if row is None else row[idx], r[col])
+                chk(f"OptionCompare {r['OptionID']}.{col}", None if row is None else row[idx], shown.get(col, r[col]))
     be = block(dash, "dash_be", CAP["be"], 3)
     for r in g.get("Breakeven", {}).get("rows", []):
         row = next((x for x in be if x[0] == r["OptionLow"] and x[1] == r["OptionHigh"]), None)
@@ -250,10 +261,18 @@ def golden_check(dash, state, golden, E, sel_rows):
     rk = block(dash, "dash_risk", CAP["risk"], 14)
     for r in g.get("LineStatus", {}).get("rows", []):
         row = next((x for x in rk if x[0] == r["DemandID"]), None)
-        if r["LineStatus"] == "정상":
-            chk(f"Line {r['DemandID']} 정상은 위험 목록에 없음", row is None, True)
+        if "LineStatus" not in r:  # S7a·S7b의 B 줄: 6.7 열만 있다
+            if r.get("NextAction", "") == "":
+                chk(f"Line {r['DemandID']} 조치 없음은 목록에 없음", row is None, True)
+            else:
+                chk(f"Line {r['DemandID']}.NextAction", None if row is None else row[11], r["NextAction"])
+        elif r["LineStatus"] == "정상":
+            chk(f"Line {r['DemandID']} 정상은 조치 목록에 없음", row is None, True)
         else:
-            chk(f"Line {r['DemandID']}", None if row is None else row[8], r["LineStatus"])
+            chk(f"Line {r['DemandID']}", None if row is None else row[10], r["LineStatus"])
+            for col, idx, val in (("NextAction", 11, r.get("NextAction")), ("ShortQty", 6, r.get("ShortQty")), ("DaysToNeed", 5, dday(r.get("DaysToNeed")))):
+                if col in r:
+                    chk(f"Line {r['DemandID']}.{col}", None if row is None else row[idx], val)
     for r in g.get("Kpi", {}).get("rows", []):
         name = {"KpiFillCurrent": "dash_kpi_fill", "KpiInventoryAccuracy": "dash_kpi_acc"}.get(r["Metric"])
         if name:

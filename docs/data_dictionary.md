@@ -173,6 +173,10 @@
 | LineStatus | FillOnTime | 비율 | | | | 필요일까지 확보 전망(줄) = OnTimeQty ÷ Qty |
 | LineStatus | LineStatus | 텍스트 | | | 정상, 확인 필요, 비필수 부족, 위험 | 줄 상태 |
 | LineStatus | DataIncomplete | 텍스트 | | | Y, N | Q08 격리 행이 걸린 줄이면 Y |
+| LineStatus | ShortQty | 정수 | | 개 | 0 이상 | `Qty − OnTimeQty`, 필요일까지 확보 안 된 수량(6.7) |
+| LineStatus | DaysToNeed | 정수 | | 일 | 음수 가능 | `유효 필요일 − AsOfDate`. 화면은 `D-4`, 지나면 `D+1`(6.7) |
+| LineStatus | SpareOtherCenters | 정수 | | 개 | 0 이상 | 주창고 외 센터의 `OnHand − ReserveQty − 잡힌 이관` 합, 자재 단위(6.7) |
+| LineStatus | NextAction | 텍스트 | | | `데이터 확인`, `ETA 확인`, `대응안 추적: <ID>`, `대응안 선택: <ID>`, `이관안 등록`, `대응안 발굴`, 빈 값 | 규칙 순서로 정한 다음 조치(6.7) |
 
 ### EventStatus — 이벤트 상태 (대사 키: EventID)
 | 표 | 열 | 타입 | PK(대사 키) | 필수 | 허용 값 | 설명 |
@@ -207,6 +211,8 @@
 | OptionCompare | AddCost | 정수 | | | | 추가 비용(`CostUnit`) |
 | OptionCompare | TotalCost | 숫자 | | | 빈 값 = 비교 불가 | 총비용 = AddCost + 지연일 × DelayCostPerDay(가정) |
 | OptionCompare | Badge | 텍스트 | | | `미충족 N`, `비교 불가`, `지연`, `여유 부족`을 `; `로 연결 | 표시 배지 |
+| OptionCompare | ShipBy | 날짜 | | | yyyy-mm-dd, 빈 값 | 출고 마감일 = 유효 필요일 − 운송일 − 통관일. Reschedule·일수 공란은 빈 값(6.7) |
+| OptionCompare | LowestCost | 텍스트 | | | Y, 빈 값 | 부족분이 있는 (이벤트, 자재)에서 실행 가능한 안 중 총비용 최저(가정 단가 기준, 권고 아님)(6.7) |
 
 ### Breakeven — 손익분기 (대사 키: OptionLow, OptionHigh)
 | 표 | 열 | 타입 | PK(대사 키) | 필수 | 허용 값 | 설명 |
