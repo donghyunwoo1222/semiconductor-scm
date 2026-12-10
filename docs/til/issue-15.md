@@ -40,7 +40,17 @@ Excel 결과 표 8개를 읽는 모델, 관계 3개, 측정값 7개, 보고서 2
 ## 검증 결과
 - `python -I verify/check_pbip.py`: 위반 0건. `test_check_pbip.py` 11개, `test_pbi_expected.py` 6개 통과.
 - 기대값 확인: S0 PART-001 KpiFillCurrent 0.7500, KpiInventoryAccuracy 0.6667, EV-B 0.5000/0.5000, EV-A 1.0000/1.0000, IB-001 잔여 0(S1에서 5), S1 EV-B 확보 전망 1.0000, S2 지연 1일·여유 -1·T 비용 55·손익분기 85.00, S3 EV-B 1.0000, S7a EV-C 0.6667, S7b 1.0000. 모두 이슈 본문 표와 같다. `FillCurrent`(줄 합)와 `KpiFillCurrent`(ALL)는 6개 상태 모두 같다(S0 0.7742).
-- 이 값은 파이썬 계산이며 Power BI 실행 결과가 아니다. Power BI에서 열기·새로 고침·값 대조·렌더링은 **확인하지 못했다(E2 사용자 확인)**.
+- 이 값은 파이썬 계산이다. 아래 "Desktop 실측"에서 일부를 Power BI 화면과 대조했다.
+
+### Desktop 실측 (2026-12-10, 사용자가 Power BI Desktop에서 확인, PR #48)
+처음 열었을 때 정적 점검이 놓친 오류 4건이 나와 고쳤다.
+1. `Excel.Workbook(File.Contents(ExcelPath), null, true)`: 두 번째 인수가 머리글 승격(`useHeaders`)이라 `true`여야 한다. `null`이면 첫 행이 열 이름이 되지 않아 "열을 찾을 수 없습니다"가 8개 표에서 났다.
+2. 측정값 `KpiFillCurrent`·`KpiInventoryAccuracy`의 `Kpi[...]`: "'Kpi'의 구문이 잘못되었습니다". `'Kpi'[...]`로 따옴표 처리해 해결(다른 측정값은 `Kpi[...]` 참조가 없어 멀쩡했다).
+3. 시각 요소 `stackedColumnChart`는 PBIR 이름이 아니다. 누적 세로 막대는 `columnChart`.
+4. 표의 조건부 서식 규칙이 열을 집계 없이 참조해 "Projection at index 12 is invalid". 규칙의 열 참조를 `Aggregation`(Min)으로 감싸 해결.
+
+열기·새로 고침·3쪽 렌더링이 되고 S0에서 화면 값이 기대값과 같았다: `KpiFillCurrent` 77.42%, `KpiInventoryAccuracy` 66.67%, EV-A 1.0, EV-B 0.5, EV-C 0.6667, EV-D 1.0, 손익분기 13.33, DQ 경고 1건.
+**확인하지 못한 것**: 조건부 서식 색이 칠해지는지(첫 캡처에서 색이 없었다. 규칙의 `selector`에 `dataViewWildcard`를 보강해 다시 확인을 요청한 상태), 슬라이서 동작, S1~S8 상태, 영어 로캘.
 - 사용한 스킬: `dataviz`, `ecc:dashboard-builder`를 읽고 적용(고정 색 순서·텍스트 라벨 병기·질문 중심 구성). `ui-ux-pro-max`는 읽지 않았다. `dataviz`의 색 검증 스크립트는 실행하지 않았다.
 
 ## 배운 점

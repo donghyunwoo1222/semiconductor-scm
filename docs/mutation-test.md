@@ -17,7 +17,7 @@
 | M4 | `EventStatus.pq` 이벤트 준비율을 최솟값 대신 평균으로 | S0, S1, S5 | **MISSED** | 없음 |
 | M5 | `DemandSorted.pq` 정렬 첫 키(유효 필요일)를 내림차순으로 | S0 | CAUGHT | S0 |
 | M6 | `OptionBase.pq` 여유 부족 임계 `margin <= BufferDays`를 `<`로 | S5 | CAUGHT | S5 (OPT-E Badge) |
-| V1 | 검증기 `spec_calc.py` 정시 판정 `<=`를 `<`로 | S4, S5 | CAUGHT | S4 만(S5는 불합격 안 남) |
+| V1 | 검증기 `spec_calc.py` 정시 판정 `<=`를 `<`로 | S4, S5 | CAUGHT | S4 만. S5는 당시 실행기 결함으로 실행되지 않았다(검증기 코드 문제가 아님, 아래 설명) |
 | V2 | 검증기 여유 부족 임계 `<=`를 `<`로 | S5 | CAUGHT | S5 |
 | V3 | 검증기 수요 정렬 첫 키를 내림차순으로 | S0 | CAUGHT | S0 |
 
