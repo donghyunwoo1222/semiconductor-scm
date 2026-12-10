@@ -33,6 +33,10 @@ $All = @(
     @{ Id = 'M6'; Kind = 'pq'; File = 'OptionBase.pq'; Find = 'margin <= Cfg[BufferDays]'; Replace = 'margin < Cfg[BufferDays]'; States = @('S5'); Desc = '여유 부족 임계 0 <= 여유일 <= BufferDays 를 < 로(임계값 경계)' },
     @{ Id = 'V1'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'eta <= l["Need"]'; Replace = 'eta < l["Need"]'; States = @('S4', 'S5'); Desc = '검증기: 정시 판정 <= 를 < 로' },
     @{ Id = 'V2'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'margin <= S["BufferDays"]'; Replace = 'margin < S["BufferDays"]'; States = @('S5'); Desc = '검증기: 여유 부족 임계 <= 를 < 로' },
+    @{ Id = 'M7'; Kind = 'pq'; File = 'OptionCompare.pq'; Find = ' and not List.Contains(Bad, o[OptionID])'; Replace = ''; States = @('S8'); Desc = '최저 총비용 후보에서 Q04·Q08(실행 불가) 안을 빼지 않음(계약서 6.7 4항)' },
+    @{ Id = 'M8'; Kind = 'pq'; File = 'LineStatus.pq'; Find = 'else if not List.IsEmpty(tracked) then "대응안 추적: " & tracked{0}'; Replace = ''; States = @('S2'); Desc = '다음 조치에서 진행 중 안 추적 분기 누락(6.7 6항 4번)' },
+    @{ Id = 'V4'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'rule in ("Q04", "Q08")'; Replace = 'rule in ("Q08",)'; States = @('S8'); Desc = '검증기: 최저 총비용 후보에서 Q04 안을 빼지 않음' },
+    @{ Id = 'V5'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'r["Reserve"] - taken)'; Replace = 'r["Reserve"])'; States = @('S1'); Desc = '검증기: 타 센터 여유 재고에서 이미 잡힌 이관을 빼지 않음' },
     @{ Id = 'V3'; Kind = 'spec'; File = 'spec_calc.py'; Find = 'lines.sort(key=lambda l: (l["Need"], '; Replace = 'lines.sort(key=lambda l: (-l["Need"].toordinal(), '; States = @('S0'); Desc = '검증기: 수요 정렬 첫 키를 내림차순으로' }
 )
 $Mutants = @($Mutants | ForEach-Object { $_ -split ',' } | Where-Object { $_ })   # -File로 부르면 M1,M2가 한 문자열로 온다
